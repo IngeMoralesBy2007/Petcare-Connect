@@ -1,0 +1,145 @@
+{
+ "muestras": [
+  [
+   0.0,
+   "base arriba",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 200
+   }
+  ],
+  [
+   1.1,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   2.2,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   3.3,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   4.3,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   5.3,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   6.4,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   7.6,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   8.6,
+   "base APAGADA",
+   {
+    "ready_negocios": 503,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   9.9,
+   "base ARRANCADA",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 503
+   }
+  ],
+  [
+   10.9,
+   "base ARRANCADA",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 200
+   }
+  ],
+  [
+   12.0,
+   "base ARRANCADA",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 200
+   }
+  ],
+  [
+   13.0,
+   "base ARRANCADA",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 200
+   }
+  ],
+  [
+   14.0,
+   "base ARRANCADA",
+   {
+    "ready_negocios": 200,
+    "live_negocios": 200,
+    "ready_solicitudes": 200,
+    "inicio_por_bff": 200
+   }
+  ]
+ ],
+ "segundos_hasta_recuperar_tras_arrancar_la_base": 2.1
+}

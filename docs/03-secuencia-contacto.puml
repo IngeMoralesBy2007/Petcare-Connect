@@ -1,0 +1,49 @@
+@startuml 03-secuencia-contacto
+title Solicitud de contacto: POST /v1/solicitudes (cadena de tres saltos)
+skinparam dpi 170
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam ArrowColor #444444
+skinparam sequence {
+  ParticipantBackgroundColor #FFFFFF
+  ParticipantBorderColor #3B6AA0
+  GroupBorderColor #999999
+}
+autonumber
+
+actor "Usuario (app)" as U
+participant "Edge" as E
+participant "BFF" as B
+participant "solicitudes" as S
+participant "negocios" as N
+database "db_solicitudes" as DB
+
+U -> E : POST /v1/solicitudes {negocio_id, mensaje, teléfono}
+E -> B : reenvía
+B -> B : valida JWT; scope solicitudes:escribir (401 / 403)
+B -> S : POST (UNA vez: no es idempotente; lectura 900 ms)
+S -> S : valida JWT y el cuerpo; el usuario sale del TOKEN
+S -> N : GET /v1/negocios/{id} (token relay; 100+300 ms; sin retry)
+alt negocios no responde o su breaker está OPEN
+  N -[#red]-> S : fallo
+  S --> B : 503 (no se guarda nada)
+  B --> U : 503
+else el negocio no existe u está oculto
+  N --> S : 404
+  S --> B : 404
+  B --> U : 404
+else existe
+  N --> S : 200
+  S -> DB : INSERT estado ENVIADA
+  alt ya hay una ENVIADA de este usuario a este negocio
+    DB --> S : viola el índice único parcial
+    S --> B : 409
+    B --> U : 409
+  else
+    DB --> S : fila creada
+    S --> B : 201 (sin teléfono en la respuesta)
+    B --> U : 201
+  end
+end
+@enduml

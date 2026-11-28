@@ -1,0 +1,7 @@
+{"nivel": "WARNING", "msg": "breaker negocios: CLOSED -> OPEN", "logger": "resiliencia", "trace_id": "5d8bd8b926a7536bb2a095d82eca5632", "span_id": "10715b8f9ae90146"}
+{"nivel": "WARNING", "msg": "breaker negocios: OPEN -> HALF_OPEN", "logger": "resiliencia", "trace_id": "c3a3302192a95b3b8d020cf7f7e3b930", "span_id": "9ad14bf47f7d0806"}
+{"nivel": "WARNING", "msg": "breaker negocios: HALF_OPEN -> OPEN", "logger": "resiliencia", "trace_id": "c3a3302192a95b3b8d020cf7f7e3b930", "span_id": "9ad14bf47f7d0806"}
+{"nivel": "WARNING", "msg": "breaker negocios: OPEN -> HALF_OPEN", "logger": "resiliencia", "trace_id": "db2045e9cea925db54a26ddd384b0472", "span_id": "592ddf36347e59d4"}
+{"nivel": "WARNING", "msg": "breaker negocios: HALF_OPEN -> OPEN", "logger": "resiliencia", "trace_id": "db2045e9cea925db54a26ddd384b0472", "span_id": "592ddf36347e59d4"}
+{"nivel": "WARNING", "msg": "breaker negocios: OPEN -> HALF_OPEN", "logger": "resiliencia", "trace_id": "bddd4f87e68db8b3c2e03131d88b94e7", "span_id": "90a926b3178e0e52"}
+{"nivel": "WARNING", "msg": "breaker negocios: HALF_OPEN -> CLOSED", "logger": "resiliencia", "trace_id": "824889c01bef68bd5b415ce72ed8d4a6", "span_id": "4ca39e3e4901fbb8"}

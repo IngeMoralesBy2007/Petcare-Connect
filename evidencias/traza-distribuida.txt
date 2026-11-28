@@ -1,0 +1,17 @@
+trace_id: 65f66a1e171084120b3e36e5e4228d34
+servicios en la traza: ['bff-usuario', 'negocios-service', 'solicitudes-service']
+
+22:11:00.378304  bff-usuario          SERVER   GET /v1/inicio                             padre: (raíz)
+22:11:00.380210  bff-usuario          CLIENT   GET                                        padre: bff-usuario
+22:11:00.380766  bff-usuario          CLIENT   GET                                        padre: bff-usuario
+22:11:00.381769  solicitudes-service  SERVER   GET /v1/solicitudes/mias                   padre: bff-usuario
+22:11:00.383515  negocios-service     SERVER   GET /v1/negocios                           padre: bff-usuario
+22:11:00.384831  solicitudes-service  INTERNAL GET /v1/solicitudes/mias http send         padre: solicitudes-service
+22:11:00.385139  solicitudes-service  INTERNAL GET /v1/solicitudes/mias http send         padre: solicitudes-service
+22:11:00.385342  solicitudes-service  INTERNAL GET /v1/solicitudes/mias http send         padre: solicitudes-service
+22:11:00.388297  negocios-service     INTERNAL GET /v1/negocios http send                 padre: negocios-service
+22:11:00.388698  negocios-service     INTERNAL GET /v1/negocios http send                 padre: negocios-service
+22:11:00.388904  negocios-service     INTERNAL GET /v1/negocios http send                 padre: negocios-service
+22:11:00.390347  bff-usuario          INTERNAL GET /v1/inicio http send                   padre: bff-usuario
+22:11:00.390731  bff-usuario          INTERNAL GET /v1/inicio http send                   padre: bff-usuario
+22:11:00.390989  bff-usuario          INTERNAL GET /v1/inicio http send                   padre: bff-usuario

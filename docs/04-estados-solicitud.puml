@@ -1,0 +1,21 @@
+@startuml 04-estados-solicitud
+title Estados de la solicitud de contacto
+
+skinparam dpi 170
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam ArrowColor #444444
+skinparam state {
+  BackgroundColor #FFFFFF
+  BorderColor #3B6AA0
+}
+
+left to right direction
+
+[*] --> ENVIADA : el usuario envía la solicitud (HU-08)
+ENVIADA --> CONTACTADA : el negocio se comunica (HU-10)
+CONTACTADA --> CERRADA : el negocio cierra el caso (HU-10)
+ENVIADA --> CERRADA : el negocio la descarta (HU-10)
+CERRADA --> [*]
+@enduml

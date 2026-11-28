@@ -1,0 +1,51 @@
+
+== 1. Sin token -> 401
+401
+
+== 2. Ana busca 'peluquería' cerca de Chapinero (por el edge, hacia negocios)
+HTTP/1.1 200 OK
+X-Instancia: negocios-1
+ - Veterinaria Luna 0.0 km ['peluquería', 'vacunación']
+ - Veterinaria Luna 0.0 km ['peluquería', 'vacunación']
+ - Veterinaria Luna 0.0 km ['peluquería', 'vacunación']
+ - Veterinaria Patitas 0.89 km ['consulta', 'vacunación', 'peluquería']
+ - Clínica Animal Chapinero 0.99 km ['consulta', 'cirugía', 'comida de perro', 'peluquería']
+ - Peluquería Canina Bella 2.04 km ['peluquería', 'baño']
+
+== 3. Dos llamadas seguidas: ¿responden réplicas distintas? (C2)
+X-Instancia: negocios-2
+X-Instancia: negocios-1
+X-Instancia: negocios-2
+X-Instancia: negocios-1
+
+== 4. Luna (negocio) registra su veterinaria
+negocio creado: 10
+
+== 5. Ana pide que Luna la contacte (BFF -> solicitudes -> negocios)
+{"id":7,"negocio_id":10,"servicio":"peluquería","mensaje":"Quiero cita para mi perro","estado":"ENVIADA","creada":"2026-11-27T22:17:26.879757Z","actualizada":"2026-11-27T22:17:26.879757Z"}
+HTTP 201
+
+== 6. Ana repite la misma solicitud -> 409
+409
+
+== 7. Beto intenta leer la solicitud 1 de Ana -> 404 (anti-BOLA)
+404
+
+== 8. Luna ve la solicitud (con teléfono) y la marca CONTACTADA
+[{"id":7,"negocio_id":10,"servicio":"peluquería","mensaje":"Quiero cita para mi perro","estado":"ENVIADA","creada":"2026-11-27T22:17:26.879757Z","actualizada":"2026-11-27T22:17:26.879757Z","telefono":"3001234567","nota_negocio":null},{"id":5,"negocio_id":9,"servicio":"peluquería","mensaje":"Quiero cita para mi perro","estado":"ENVIADA","creada":"2026-11-27T22:12:40.105511Z","actualizada":"2026-11-27T22:12:40.105511Z","telefono":"3001234567","nota_negocio":null},{"id":3,"negocio_id":8,"servicio":"peluquería","mensaje":"Quiero cita para mi perro","estado":"ENVIADA","creada":"2026-11-27T22:11:00.287164Z","actualizada":"2026-11-27T22:11:00.287164Z","telefono":"3001234567","nota_negocio":null},{"id":1,"negocio_id":7,"servicio":"peluquería","mensaje":"Quiero cita para mi perro","estado":"CONTACTADA","creada":"2026-11-27T22:10:19.081895Z","actualizada":"2026-11-27T22:10:19.154809Z","telefono":"3001234567","nota_negocio":"Llamé a Ana"}]
+{"detail":"No se puede pasar de CONTACTADA a CONTACTADA"}
+
+== 9. Pantalla de inicio de Ana (BFF agrega negocios + mis solicitudes)
+HTTP/1.1 200 OK
+{"negocios":[{"id":7,"nombre":"Veterinaria Luna","tipo":"VETERINARIA","descripcion":"Consulta y peluquería canina","direccion":"Cra 10 # 20-30, Bogotá","lat":4.65,"lng":-74.06,"servicios":["peluquer
+
+== 10. Ruta antigua /v0/inicio -> cabeceras Deprecation y Sunset (C4)
+HTTP/1.1 200 OK
+Deprecation: true
+Link: </v1/inicio>; rel="successor-version"
+Sunset: Thu, 31 Dec 2026 23:59:59 GMT
+
+== 11. Solo el edge está publicado (C1): el puerto directo de un core no responde; el edge solo enruta sus prefijos
+puerto 8001 (negocios) directo: 000  (000 = sin respuesta: no está publicado)
+puerto 8002 (solicitudes) directo: 200
+ruta que el edge no publica (/health/ready): 404

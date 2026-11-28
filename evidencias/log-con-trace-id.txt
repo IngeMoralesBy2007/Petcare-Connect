@@ -1,0 +1,6 @@
+bff: {"nivel": "INFO", "msg": "HTTP Request: GET http://127.0.0.1:8002/v1/solicitudes/mias \"HTTP/1.1 200 OK\"", "logger": "httpx", "trace_id": "65f66a1e171084120b3e36e5e4228d34", "span_id": "0975eb3d58101456"}
+bff: {"nivel": "INFO", "msg": "HTTP Request: GET http://127.0.0.1:8090/v1/negocios?lat=4.65&lng=-74.06&radio_km=5.0 \"HTTP/1.1 200 OK\"", "logger": "httpx", "trace_id": "65f66a1e171084120b3e36e5e4228d34", "span_id": "0975eb3d58101456"}
+
+# --- mismo trace_id, traza del POST ---
+bff: {"nivel": "INFO", "msg": "HTTP Request: POST http://127.0.0.1:8002/v1/solicitudes \"HTTP/1.1 409 Conflict\"", "logger": "httpx", "trace_id": "32fdee3c4103a7d7891138efb659a116", "span_id": "294c293a22760ca0"}
+solicitudes: {"nivel": "INFO", "msg": "HTTP Request: GET http://127.0.0.1:8090/v1/negocios/8 \"HTTP/1.1 200 OK\"", "logger": "httpx", "trace_id": "32fdee3c4103a7d7891138efb659a116", "span_id": "3e11d726179a1c2d"}

@@ -1,0 +1,152 @@
+# PetCare Connect — todo el sistema con:  cp .env.example .env && docker compose up -d
+# Solo el edge (Traefik) publica un puerto al anfitrión. Ningún core es alcanzable desde afuera.
+# --no-access-log: el log de acceso de uvicorn imprime la URL con ?lat=&lng= (RNF-14: la ubicación no se guarda).
+# Los servicios se encuentran por NOMBRE (DNS de Compose): no hay direcciones IP escritas a mano.
+name: petcare
+
+x-app: &app
+  build: .
+  image: petcare/app:local
+  restart: unless-stopped
+  user: "10001"
+
+x-comun: &comun
+  PC_ENTORNO: ${PC_ENTORNO:-dev}
+  PC_JWT_ISSUER: ${PC_JWT_ISSUER:?defina PC_JWT_ISSUER en .env}
+  PC_JWT_AUDIENCE: ${PC_JWT_AUDIENCE:?defina PC_JWT_AUDIENCE en .env}
+  PC_JWT_JWKS_URL: http://emisor:8000/.well-known/jwks.json
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+
+services:
+  # ------------------------------------------------------------------ EDGE (C1, C4)
+  edge:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"   # C1: nada se publica sin etiqueta explícita
+      - "--entrypoints.web.address=:80"
+      - "--accesslog=true"
+    ports: ["${PC_PUERTO_EDGE:-80}:80"]               # lo ÚNICO publicado al anfitrión
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+
+  # ------------------------------------------------------------ BASES (una por servicio)
+  db_negocios:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: negocios
+      POSTGRES_DB: negocios
+      POSTGRES_PASSWORD: ${PC_DB_CLAVE_NEGOCIOS:?defina PC_DB_CLAVE_NEGOCIOS en .env}
+    volumes: ["datos_negocios:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U negocios -d negocios"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  db_solicitudes:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: solicitudes
+      POSTGRES_DB: solicitudes
+      POSTGRES_PASSWORD: ${PC_DB_CLAVE_SOLICITUDES:?defina PC_DB_CLAVE_SOLICITUDES en .env}
+    volumes: ["datos_solicitudes:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solicitudes -d solicitudes"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ----------------------------------------------------- EMISOR DE TOKENS (solo desarrollo)
+  emisor:
+    <<: *app
+    command: ["uvicorn", "emisor_dev.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    environment:
+      PC_ISSUER: ${PC_JWT_ISSUER:?defina PC_JWT_ISSUER en .env}
+      PC_AUDIENCE: ${PC_JWT_AUDIENCE:?defina PC_JWT_AUDIENCE en .env}
+      PC_USUARIOS: ${PC_USUARIOS:?defina PC_USUARIOS en .env}
+    healthcheck: &salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8000"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.auth.rule=PathPrefix(`/auth`)"
+      - "traefik.http.routers.auth.middlewares=sin-auth,limite"
+      - "traefik.http.middlewares.sin-auth.stripprefix.prefixes=/auth"
+      - "traefik.http.services.auth.loadbalancer.server.port=8000"
+
+  # ------------------------------------------------------------------ CORE: negocios (C2)
+  negocios:
+    <<: *app
+    command: ["uvicorn", "negocios_service.main:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+    environment:
+      <<: *comun
+      PC_BASE_DATOS_URL: postgresql://negocios:${PC_DB_CLAVE_NEGOCIOS:?defina PC_DB_CLAVE_NEGOCIOS en .env}@db_negocios:5432/negocios
+    depends_on:
+      db_negocios: { condition: service_healthy }
+      emisor: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8001"]
+    deploy: { replicas: 2 }          # C2: dos réplicas; el edge las balancea solo
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.negocios.rule=PathPrefix(`/v1/negocios`)"
+      - "traefik.http.routers.negocios.middlewares=limite"
+      - "traefik.http.services.negocios.loadbalancer.server.port=8001"
+
+  # --------------------------------------------------------------- CORE: solicitudes
+  solicitudes:
+    <<: *app
+    command: ["uvicorn", "solicitudes_service.main:app", "--host", "0.0.0.0", "--port", "8002", "--no-access-log"]
+    environment:
+      <<: *comun
+      PC_BASE_DATOS_URL: postgresql://solicitudes:${PC_DB_CLAVE_SOLICITUDES:?defina PC_DB_CLAVE_SOLICITUDES en .env}@db_solicitudes:5432/solicitudes
+      PC_URL_NEGOCIOS: http://negocios:8001      # B3: por nombre, nunca por IP
+    depends_on:
+      db_solicitudes: { condition: service_healthy }
+      emisor: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8002"]
+    # Sin etiquetas de Traefik: NO es alcanzable desde afuera (solo a través del BFF).
+
+  # ----------------------------------------------------------------- COMPUESTO: BFF
+  bff:
+    <<: *app
+    command: ["uvicorn", "bff_usuario.main:app", "--host", "0.0.0.0", "--port", "8005", "--no-access-log"]
+    environment:
+      <<: *comun
+      PC_URL_NEGOCIOS: http://negocios:8001
+      PC_URL_SOLICITUDES: http://solicitudes:8002
+    depends_on:
+      negocios: { condition: service_healthy }
+      solicitudes: { condition: service_healthy }
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "python", "-m", "nucleo.sonda", "8005"]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bff.rule=PathPrefix(`/v1/inicio`) || PathPrefix(`/v0/inicio`) || PathPrefix(`/v1/solicitudes`)"
+      - "traefik.http.routers.bff.middlewares=limite"
+      - "traefik.http.services.bff.loadbalancer.server.port=8005"
+      # C4: rate limit en el edge — 20 peticiones/s en promedio, ráfaga de 40; lo demás recibe 429.
+      - "traefik.http.middlewares.limite.ratelimit.average=20"
+      - "traefik.http.middlewares.limite.ratelimit.period=1s"
+      - "traefik.http.middlewares.limite.ratelimit.burst=40"
+
+  # ----------------------------------------------------------------- TRAZAS (E2)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    restart: unless-stopped
+    # Configuración por defecto de la imagen: recibe OTLP y muestra los spans en su log
+    # (docker compose logs otel-collector).
+
+volumes:
+  datos_negocios:
+  datos_solicitudes:

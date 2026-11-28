@@ -1,0 +1,51 @@
+@startuml 02-secuencia-falla
+title Flujo de falla en GET /v1/inicio: qué pasa cuando cae una dependencia
+skinparam dpi 170
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 14
+skinparam ArrowColor #444444
+skinparam sequence {
+  ParticipantBackgroundColor #FFFFFF
+  ParticipantBorderColor #3B6AA0
+  GroupBorderColor #999999
+}
+autonumber
+
+actor "Usuario (app)" as U
+participant "Edge\n(Traefik)" as E
+participant "BFF" as B
+participant "Breaker\nnegocios" as BN
+participant "negocios ×2" as N
+participant "Breaker\nsolicitudes" as BS
+participant "solicitudes" as S
+
+U -> E : GET /v1/inicio (JWT)
+E -> B : reenvía (rate limit OK)
+B -> B : valida JWT y scopes (401 / 403)
+par en paralelo (asyncio.gather)
+  B -> BN : leer negocios (crítica)
+  BN -> N : GET /v1/negocios (timeout 150+450 ms, 2 intentos)
+  N --> BN : 200
+  BN --> B : lista de negocios
+else
+  B -> BS : leer mis solicitudes (opcional)
+  alt solicitudes responde
+    BS -> S : GET /v1/solicitudes/mias
+    S --> BS : 200
+    BS --> B : mis solicitudes
+  else CAE solicitudes (conexión rechazada o timeout)
+    BS -> S : GET (intento 1, 2: backoff con jitter)
+    S -[#red]-> BS : fallo transitorio
+    BS --> B : error (cuenta para abrir el breaker)
+    note right of BS : con ≥10 muestras y ≥50 % de fallos\nen 10 s el breaker pasa a OPEN\ny los siguientes llamados fallan sin esperar
+    B -> B : fallback honesto: disponible=false\n(NO inventa solicitudes)
+  end
+end
+alt solicitudes cayó (fuente opcional)
+  B --> E : **200 degradado**\n{"mis_solicitudes": null, "degradado": true}\n+ cabecera X-Degradado: solicitudes
+else negocios cayó (fuente crítica)
+  B --> E : **503** {"error": "negocios no disponible"}
+end
+E --> U : respuesta
+@enduml

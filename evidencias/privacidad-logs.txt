@@ -1,0 +1,7 @@
+{"nivel": "INFO", "msg": "solicitud 7 creada para el negocio 10 (tel ******4567)", "logger": "solicitudes", "trace_id": "a66911cc6ff05b276072edea0b7ebfe7", "span_id": "f663dba4a1289aa6"}
+--- ocurrencias de lat=4.65 / lng=-74.06 en logs y trazas de todos los servicios tras el recorrido:
+/tmp/claude-0/lab/bff.log:0
+/tmp/claude-0/lab/solicitudes.log:0
+/tmp/claude-0/lab/negocios1.log:0
+/tmp/claude-0/lab/negocios2.log:0
+atributo de span: http://127.0.0.1:8090/v1/negocios?lat=REDACTADO&lng=REDACTADO&radio_km=5.0

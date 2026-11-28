@@ -1,0 +1,21 @@
+# docker compose config --services
+db_solicitudes
+edge
+emisor
+db_negocios
+negocios
+otel-collector
+solicitudes
+bff
+
+# puertos publicados al anfitrión (solo debe haber uno):
+        target: 80
+        published: "80"
+        protocol: tcp
+  emisor:
+    restart: unless-stopped
+
+# réplicas de negocios:
+    deploy:
+      replicas: 2
+    restart: unless-stopped

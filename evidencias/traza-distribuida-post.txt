@@ -1,0 +1,7 @@
+trace_id: 32fdee3c4103a7d7891138efb659a116  (POST /v1/solicitudes: BFF -> solicitudes -> negocios, cadena de 3 saltos)
+
+22:11:00.299937  bff-usuario          SERVER  POST /v1/solicitudes           padre: (raíz)
+22:11:00.301576  bff-usuario          CLIENT  POST                           padre: bff-usuario
+22:11:00.302422  solicitudes-service  SERVER  POST /v1/solicitudes           padre: bff-usuario
+22:11:00.303956  solicitudes-service  CLIENT  GET                            padre: solicitudes-service
+22:11:00.305003  negocios-service     SERVER  GET /v1/negocios/{negocio_id}  padre: solicitudes-service

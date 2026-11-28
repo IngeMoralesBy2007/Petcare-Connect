@@ -1,0 +1,85 @@
+﻿**********************
+Inicio de la transcripción de Windows PowerShell
+Hora de inicio: 20261127182532
+Nombre de usuario: DESKTOP-G80VFFK\Usuario
+Usuario RunAs: DESKTOP-G80VFFK\Usuario
+Nombre de la configuración: 
+Máquina: DESKTOP-G80VFFK (Microsoft Windows NT 10.0.26300.0)
+Aplicación host: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+Id. de proceso: 8624
+PSVersion: 5.1.26100.10068
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.10068
+BuildVersion: 10.0.26100.10068
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+La transcripción ha comenzado. El archivo de salida es evidencias\demo-mi-maquina.txt
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $B = "http://localhost"
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> function Tok($u){ (Invoke-RestMethod -Method Post -Uri "$B/auth/token" -ContentType "application/json" -Body "{`"usuario`":`"$u`",`"clave`":`"CAMBIEME-$u`"}").access_token }
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> function Llamar($m,$ruta,$tok,$cuerpo){
+  $p=@{Method=$m;Uri="$B$ruta";UseBasicParsing=$true;ContentType="application/json"}
+  if($tok){$p.Headers=@{Authorization="Bearer $tok"}}
+  if($cuerpo){$p.Body=$cuerpo}
+  try{ $r=Invoke-WebRequest @p; Write-Host "$m $ruta -> $($r.StatusCode)  instancia=$($r.Headers['X-Instancia'])"; return $r.Content }
+  catch{ Write-Host "$m $ruta -> $($_.Exception.Response.StatusCode.value__)"; return $null } }
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $ana=Tok ana; $luna=Tok luna; $beto=Tok beto
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 1. Sin token (esperado 401)"; Llamar GET "/v1/negocios" $null $null | Out-Null
+
+== 1. Sin token (esperado 401)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> ErrorTerminación(Invoke-WebRequest): "{"detail":"Token inválido o ausente"}"
+GET /v1/negocios -> 401
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 2. Busqueda por cercania (200)"; Llamar GET "/v1/negocios?lat=4.65&lng=-74.06&radio_km=5&q=peluqueria" $ana $null
+
+== 2. Busqueda por cercania (200)
+GET /v1/negocios?lat=4.65&lng=-74.06&radio_km=5&q=peluqueria -> 200  instancia=8c6cb9ce9f73
+{"items":[{"id":1,"nombre":"Veterinaria Patitas","tipo":"VETERINARIA","descripcion":"Consulta general, vacunaciÃ³n y peluquerÃ­a canina.","direccion":"Cra 15 # 73-20, BogotÃ¡","lat":4.658,"lng":-74.06,"servicios":["consulta","vacunaciÃ³n","peluquerÃ­a"],"visible":true,"es_mio":false,"distancia_km":0.89},{"id":3,"nombre":"ClÃ­nica Animal Chapinero","tipo":"AMBOS","descripcion":"Veterinaria y tienda en un solo lugar.","direccion":"Cl 63 # 13-50, BogotÃ¡","lat":4.642,"lng":-74.064,"servicios":["consulta","cirugÃ­a","comida de perro","peluquerÃ­a"],"visible":true,"es_mio":false,"distancia_km":0.99},{"id":4,"nombre":"PeluquerÃ­a Canina Bella","tipo":"VETERINARIA","descripcion":"BaÃ±o, corte y spa para tu mascota.","direccion":"Cra 7 # 80-12, BogotÃ¡","lat":4.667,"lng":-74.053,"servicios":["peluquerÃ­a","baÃ±o"],"visible":true,"es_mio":false,"distancia_km":2.04}],"total":3}
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 3. Balanceo: la instancia debe alternar"; 1..4 | ForEach-Object { Llamar GET "/v1/negocios" $ana $null | Out-Null }
+
+== 3. Balanceo: la instancia debe alternar
+GET /v1/negocios -> 200  instancia=78a8d7b5cbc2
+GET /v1/negocios -> 200  instancia=8c6cb9ce9f73
+GET /v1/negocios -> 200  instancia=78a8d7b5cbc2
+GET /v1/negocios -> 200  instancia=8c6cb9ce9f73
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 4. Luna registra su veterinaria (201)"
+
+== 4. Luna registra su veterinaria (201)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $n = Llamar POST "/v1/negocios" $luna '{"nombre":"Veterinaria Luna","tipo":"VETERINARIA","descripcion":"Consulta y peluqueria canina","direccion":"Cra 10 # 20-30, Bogota","lat":4.65,"lng":-74.06,"servicios":["peluqueria","vacunacion"]}'
+POST /v1/negocios -> 201  instancia=
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $id = ($n | ConvertFrom-Json).id; Write-Host "negocio creado: $id"
+negocio creado: 7
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 5. Ana pide contacto (201)"
+
+== 5. Ana pide contacto (201)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $s = Llamar POST "/v1/solicitudes" $ana "{`"negocio_id`":$id,`"servicio`":`"peluqueria`",`"mensaje`":`"Quiero cita`",`"telefono`":`"3001234567`"}"
+POST /v1/solicitudes -> 201  instancia=
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> $sid = ($s | ConvertFrom-Json).id
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 6. Segunda solicitud al mismo negocio (409)"
+
+== 6. Segunda solicitud al mismo negocio (409)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Llamar POST "/v1/solicitudes" $ana "{`"negocio_id`":$id,`"servicio`":`"peluqueria`",`"mensaje`":`"otra`",`"telefono`":`"3001234567`"}" | Out-Null
+>> ErrorTerminación(Invoke-WebRequest): "{"detail":"Ya tienes una solicitud enviada a este negocio"}"
+POST /v1/solicitudes -> 409
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 7. Beto intenta ver la solicitud de Ana (404, no 403)"; Llamar GET "/v1/solicitudes/$sid" $beto $null | Out-Null
+
+== 7. Beto intenta ver la solicitud de Ana (404, no 403)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> ErrorTerminación(Invoke-WebRequest): "{"detail":"Solicitud no encontrada"}"
+GET /v1/solicitudes/1 -> 404
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 8. Ana intenta atender solicitudes sin ser negocio (403)"; Llamar GET "/v1/solicitudes/recibidas" $ana $null | Out-Null
+
+== 8. Ana intenta atender solicitudes sin ser negocio (403)
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> ErrorTerminación(Invoke-WebRequest): "{"detail":"Faltan scopes: ['solicitudes:atender']"}"
+GET /v1/solicitudes/recibidas -> 403
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 9. Luna ve la solicitud y la marca CONTACTADA (200)"; Llamar GET "/v1/solicitudes/recibidas" $luna $null | Out-Null
+
+== 9. Luna ve la solicitud y la marca CONTACTADA (200)
+GET /v1/solicitudes/recibidas -> 200  instancia=
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Llamar PATCH "/v1/solicitudes/$sid/estado" $luna '{"estado":"CONTACTADA"}' | Out-Null
+PATCH /v1/solicitudes/1/estado -> 200  instancia=
+PS C:\Users\Usuario\Documents\P2_G00_Apellido1_Apellido2> Write-Host "`n== 10. Inicio agregado por el BFF (200)"; Llamar GET "/v1/inicio?lat=4.65&lng=-74.06" $ana $null
+
+== 10. Inicio agregado por el BFF (200)
+GET /v1/inicio?lat=4.65&lng=-74.06 -> 200  instancia=
+{"negocios":[{"id":7,"nombre":"Veterinaria Luna","tipo":"VETERINARIA","descripcion":"Consulta y peluqueria canina","direccion":"Cra 10 # 20-30, Bogota","lat":4.65,"lng":-74.06,"servicios":["peluqueria","vacunacion"],"visible":true,"es_mio":false,"distancia_km":0.0},{"id":1,"nombre":"Veterinaria Patitas","tipo":"VETERINARIA","descripcion":"Consulta general, vacunaciÃ³n y peluquerÃ­a canina.","direccion":"Cra 15 # 73-20, BogotÃ¡","lat":4.658,"lng":-74.06,"servicios":["consulta","vacunaciÃ³n","peluquerÃ­a"],"visible":true,"es_mio":false,"distancia_km":0.89},{"id":3,"nombre":"ClÃ­nica Animal Chapinero","tipo":"AMBOS","descripcion":"Veterinaria y tienda en un solo lugar.","direccion":"Cl 63 # 13-50, BogotÃ¡","lat":4.642,"lng":-74.064,"servicios":["consulta","cirugÃ­a","comida de perro","peluquerÃ­a"],"visible":true,"es_mio":false,"distancia_km":0.99},{"id":2,"nombre":"Mundo Mascota","tipo":"TIENDA","descripcion":"Alimento y accesorios para perros y gatos.","direccion":"Cl 72 # 10-34, BogotÃ¡","lat":4.659,"lng":-74.056,"servicios":["comida de perro","comida de gato","accesorios"],"visible":true,"es_mio":false,"distancia_km":1.09},{"id":4,"nombre":"PeluquerÃ­a Canina Bella","tipo":"VETERINARIA","descripcion":"BaÃ±o, corte y spa para tu mascota.","direccion":"Cra 7 # 80-12, BogotÃ¡","lat":4.667,"lng":-74.053,"servicios":["peluquerÃ­a","baÃ±o"],"visible":true,"es_mio":false,"distancia_km":2.04}],"mis_solicitudes":[{"id":1,"negocio_id":7,"servicio":"peluqueria","mensaje":"Quiero cita","estado":"CONTACTADA","creada":"2026-11-27T23:25:33.613696Z","actualizada":"2026-11-27T23:25:34.017484Z"}],"degradado":false,"fuentes_no_disponibles":[]}
