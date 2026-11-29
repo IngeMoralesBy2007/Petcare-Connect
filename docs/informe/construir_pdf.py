@@ -13,11 +13,18 @@ from reportlab.platypus import (NextPageTemplate, BaseDocTemplate, PageTemplate,
 from PIL import Image as PILImage
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-DJ = "/usr/share/fonts/truetype/dejavu/"
-pdfmetrics.registerFont(TTFont("DJ", DJ + "DejaVuSans.ttf"))
-pdfmetrics.registerFont(TTFont("DJ-B", DJ + "DejaVuSans-Bold.ttf"))
-pdfmetrics.registerFont(TTFont("DJ-I", DJ + "DejaVuSans-Oblique.ttf"))
-pdfmetrics.registerFont(TTFont("DJ-BI", DJ + "DejaVuSans-BoldOblique.ttf"))
+DJ_LINUX = "/usr/share/fonts/truetype/dejavu/"
+WIN_FONTS = r"C:\Windows\Fonts"
+if os.path.exists(os.path.join(DJ_LINUX, "DejaVuSans.ttf")):
+    pdfmetrics.registerFont(TTFont("DJ", DJ_LINUX + "DejaVuSans.ttf"))
+    pdfmetrics.registerFont(TTFont("DJ-B", DJ_LINUX + "DejaVuSans-Bold.ttf"))
+    pdfmetrics.registerFont(TTFont("DJ-I", DJ_LINUX + "DejaVuSans-Oblique.ttf"))
+    pdfmetrics.registerFont(TTFont("DJ-BI", DJ_LINUX + "DejaVuSans-BoldOblique.ttf"))
+else:
+    pdfmetrics.registerFont(TTFont("DJ", os.path.join(WIN_FONTS, "segoeui.ttf")))
+    pdfmetrics.registerFont(TTFont("DJ-B", os.path.join(WIN_FONTS, "segoeuib.ttf")))
+    pdfmetrics.registerFont(TTFont("DJ-I", os.path.join(WIN_FONTS, "segoeuii.ttf")))
+    pdfmetrics.registerFont(TTFont("DJ-BI", os.path.join(WIN_FONTS, "segoeuiz.ttf")))
 pdfmetrics.registerFontFamily("DJ", normal="DJ", bold="DJ-B", italic="DJ-I", boldItalic="DJ-BI")
 
 AZUL = colors.HexColor("#3B6AA0")
@@ -67,7 +74,7 @@ def pie(canvas, doc):
     canvas.saveState()
     canvas.setFont("DJ", 7)
     canvas.setFillColor(colors.HexColor("#777777"))
-    canvas.drawString(1.6 * cm, 0.9 * cm, "PetCare Connect · Documento técnico · Infraestructura de Software (1534)")
+    canvas.drawString(1.6 * cm, 0.9 * cm, "PetCare Connect · Documento técnico · Fundamentos de Arquitectura (1419)")
     canvas.drawRightString(canvas._pagesize[0] - 1.6 * cm, 0.9 * cm, f"Página {doc.page}")
     canvas.restoreState()
 
@@ -100,15 +107,15 @@ pc = lambda x: dc(f"{100 * x:.3f}" if x < 0.99999 else f"{100 * x:.4f}")
 E = []
 # ============================== 1. Portada y resumen
 E += [P("PetCare Connect — Documento técnico", titulo),
-      P("Parcial · Lenguajes de Programación para Aplicaciones de Nube (código 1534) · Politécnico Internacional, Bogotá<br/>"
-        "Profesor: Edgar Humberto Angel Millán · Autor: Darien (trabajo individual) · Entrega: 29 de noviembre de 2026", sub),
+      P("Segundo Parcial (35 %) · Fundamentos de Arquitectura (código 1419) · Politécnico Internacional, Bogotá<br/>"
+        "Profesor: Edgar Humberto Angel Millán · Integrante: Darien Garcia Morales (grupo de una persona) · Entrega: 29 de noviembre de 2026<br/>Repositorio: https://github.com/IngeMoralesBy2007/Petcare-Connect", sub),
       Spacer(1, 4), P("1. Portada y resumen", h1),
       P("<b>Dominio.</b> PetCare Connect conecta a dueños de mascotas con negocios (veterinarias y tiendas). El usuario busca por cercanía, servicio o palabra "
         "clave y envía una <i>solicitud de contacto</i>; <b>el negocio</b> la atiende (ENVIADA → CONTACTADA → CERRADA). La app no agenda ni vende: intermedia."),
       P("<b>Sistema entregado.</b> Dos servicios core (<i>negocios</i>, con dos réplicas, y <i>solicitudes</i>), un BFF compuesto (<i>bff</i>), un borde Traefik v3 "
         "que es el único puerto publicado, una base PostgreSQL por servicio y un colector OpenTelemetry; en desarrollo, un emisor de JWT con JWKS. "
         "Python 3.13, FastAPI, Pydantic v2, httpx y Docker Compose v2."),
-      P("<b>Resultados.</b> 95 pruebas en verde (91 sin PostgreSQL). Seis experimentos de caos medidos: la falla de una fuente <i>opcional</i> no produjo ningún error "
+      P("<b>Resultados.</b> 101 pruebas en verde (97 sin PostgreSQL). Seis experimentos de caos medidos: la falla de una fuente <i>opcional</i> no produjo ningún error "
         "(400 de 400 respuestas 200, 227 de ellas degradadas y declaradas); la caída de la fuente <i>crítica</i> produjo 503 rápidos (p95 de 101 ms), pero revelaron un breaker "
         "demasiado lento, que se corrigió (la ventana pasó de 30 s a 10 s y el reposo de 15 s a 5 s; 10 s menos de errores). "
         "<b>Alcance:</b> App Android, notificaciones y publicaciones quedan como evolución futura.")]
@@ -140,19 +147,20 @@ rutas = [["Prefijo en el edge", "Destino", "Notas"],
          ["/v1/inicio, /v1/solicitudes*", "bff", "El BFF reenvía las solicitudes a <i>solicitudes</i> con el token del usuario"],
          ["/v0/inicio", "bff", "Deprecada: responde con <i>Deprecation</i>, <i>Sunset</i> y <i>Link</i>"]]
 E += [NextPageTemplate("ap"), PageBreak(), P("3. Arquitectura", h1),
-      img("01-c4-contenedores", 26.2, 9.5, "C4 nivel 2. Solo el edge está expuesto; las dependencias críticas y opcionales están rotuladas."),
+      img("01-c4-contenedores", 26.2, 9.2, "C4 nivel 2. Solo el edge está expuesto; las dependencias críticas y opcionales están rotuladas."),
       P("<b>Secuencia de falla</b> (figura siguiente): si <i>solicitudes</i> cae, el BFF recibe el error o el breaker abierto, marca la fuente como degradada y responde 200 con "
         "los negocios; si cae <i>negocios</i>, responde 503 inmediato. Las rutas expuestas por el edge:"), tabla(rutas, [6.0, 6.0, 14.0]),
-      img("02-secuencia-falla", 26.2, 16.2, "Secuencia de falla del BFF: éxito, fuente opcional caída y fuente crítica caída."),
+      PageBreak(),
+      img("02-secuencia-falla", 26.0, 15.0, "Secuencia de falla del BFF: éxito, fuente opcional caída y fuente crítica caída."),
       NextPageTemplate("p"), PageBreak()]
 
 # ============================== 4. Cálculos
 E += [P("4. Cálculos", h1),
-      P(f"<b>Supuestos (editables en <i>docs/informe/cuerpo.py</i>).</b> {fmt(A['usuarios'])} usuarios registrados y 500 negocios (no los fijó el profesor), {int(A['dau']*100)} % activos por día, "
+      P(f"<b>Supuestos (editables en <i>docs/informe/construir_pdf.py</i>).</b> {fmt(A['usuarios'])} usuarios registrados y 500 negocios (no los fijó el profesor), {int(A['dau']*100)} % activos por día, "
         f"por usuario activo {A['busq']} búsquedas, {A['fichas']} fichas y {A['inicio']} aperturas de inicio, {dc(A['solic'])} solicitudes; +{int(A['over']*100)} % de sobrecarga; pico = {A['pico']}× el promedio; "
         f"capacidad supuesta de {A['rps_rep']} req/s por réplica con 70 % de utilización objetivo (a validar con carga real); disponibilidad de cada componente {dc(A['d']*100)} %."),
       P(f"<b>Carga.</b> {fmt(dau)} usuarios activos × {dc(round(A['busq']+A['fichas']+A['inicio']+A['solic'],1))} peticiones × 1,1 = <b>{fmt(dia)} peticiones/día</b> → "
-        f"{dc(round(rps_p,2))} req/s promedio y <b>{dc(round(rps_pk,1))} req/s en pico</b>. Réplicas por carga: ⌈{dc(round(rps_pk,1))} / {A['rps_rep']*A['util']:.0f}⌉ = {rep_c}; con N+1 → <b>{rep}</b>. "
+        f"{dc(round(rps_p,2))} req/s promedio y <b>{dc(round(rps_pk,1))} req/s en pico</b>. Réplicas por carga: techo({dc(round(rps_pk,1))} / {A['rps_rep']*A['util']:.0f}) = {rep_c}; con N+1 → <b>{rep}</b>. "
         f"Por eso <i>negocios</i> corre con 2 réplicas: no por rendimiento, sino para tolerar la caída de una."),
       P(f"<b>Disponibilidad compuesta de la ruta crítica</b> (/v1/inicio necesita edge, bff, negocios y db_negocios; <i>solicitudes</i> es opcional y no cuenta). Procedimiento: producto de las "
         f"disponibilidades en serie; la réplica doble vale 1 − (1 − A)² = {pc(1-(1-d)**2)} %. "
@@ -244,8 +252,9 @@ ow = [["Riesgo OWASP API 2023", "Cómo se manifestaría aquí", "Mitigación ver
       ["<b>API2</b> · Autenticación rota", "Token falsificado, vencido o firmado con HS256 usando la clave pública", "RS256 fijado en el servidor, <i>iss</i>, <i>aud</i>, <i>exp/nbf</i> con tolerancia de 30 s y claims obligatorios. <i>test_confusion_de_algoritmo_hs256…</i>, <i>test_token_invalido_es_401</i>"],
       ["<b>API3</b> · Asignación masiva de propiedades", "Cliente envía <i>usuario</i>, <i>estado</i> o <i>dueno</i> en el cuerpo", "Modelos Pydantic con <i>extra=\"forbid\"</i> y el dueño tomado del token"],
       ["<b>API4</b> · Consumo ilimitado de recursos", "Ráfagas o búsquedas con radios y límites enormes", "Rate limit en el edge (20 req/s, ráfaga 40 → 429), <i>limite</i> ≤ 50 y <i>radio_km</i> ≤ 50 validados, timeouts y breaker"]]
-E += [P("8. Seguridad", h1), P("<b>Matriz de permisos.</b> Roles de ejemplo: <i>usuario</i> = negocios:leer, solicitudes:leer, solicitudes:escribir; <i>negocio</i> = negocios:leer, negocios:escribir, solicitudes:atender.", body),
-      tabla(mat, [4.6, 2.9, 2.3, 5.6, 2.2]), Spacer(1, 4), tabla(ow, [3.8, 5.0, 8.8])]
+E += [KeepTogether([P("8. Seguridad", h1),
+      P("<b>Matriz de permisos.</b> Roles de ejemplo: <i>usuario</i> = negocios:leer, solicitudes:leer, solicitudes:escribir; <i>negocio</i> = negocios:leer, negocios:escribir, solicitudes:atender.", body),
+      tabla(mat, [4.6, 2.9, 2.3, 5.6, 2.2])]), Spacer(1, 4), tabla(ow, [3.8, 5.0, 8.8])]
 
 # ============================== 9. Reproducción
 E += [P("9. Reproducción", h1),
@@ -253,23 +262,23 @@ E += [P("9. Reproducción", h1),
       B("<font face='DJ-B'>cp .env.example .env</font> y cambiar las claves de desarrollo (el <i>.env</i> está en <i>.gitignore</i>)."),
       B("<font face='DJ-B'>docker compose up -d --build</font> y luego <font face='DJ-B'>docker compose ps</font>: todos los servicios en <i>healthy</i>."),
       B("<font face='DJ-B'>scripts/demo.sh</font>: 401 sin token, búsqueda por cercanía, balanceo entre réplicas (<i>X-Instancia</i>), creación, 409, 404 anti-BOLA, estados y <i>Deprecation</i>."),
-      B("<font face='DJ-B'>python3 -m venv .venv &amp;&amp; . .venv/bin/activate &amp;&amp; pip install -r requirements.txt &amp;&amp; python -m pytest -q</font>: 95 pruebas (91 sin PostgreSQL)."),
+      B("<font face='DJ-B'>python3 -m venv .venv &amp;&amp; . .venv/bin/activate &amp;&amp; pip install -r requirements.txt &amp;&amp; python -m pytest -q</font>: 101 pruebas (97 sin PostgreSQL)."),
       B("Caos: <font face='DJ-B'>docker compose stop solicitudes</font> (o <i>stop negocios</i>, <i>pause negocios</i>, <i>stop db_negocios</i>) mientras corre <font face='DJ-B'>python scripts/carga.py --help</font>."),
       B("Apagar: <font face='DJ-B'>docker compose down -v</font>. Mapa de requisitos y límites conocidos: <i>README.md</i>.")]
 
 # ============================== 10. Declaración
 E += [PageBreak(), P("10. Declaración de uso de herramientas", h1),
-      P("<b>Herramientas de IA.</b> Claude (Anthropic, modelo Sonnet 5.5) en modo agente se usó para generar y revisar el código, las pruebas, los scripts de carga y de caos, los diagramas PlantUML y la redacción de este informe."),
+      P("<b>Herramientas de IA.</b> Claude (Anthropic) en modo agente se usó para generar y revisar el código base, las pruebas, los scripts de carga y de caos, los diagramas PlantUML y el borrador inicial del informe. Antigravity (Google DeepMind) se usó para auditar el cumplimiento frente a la rúbrica, corregir la maquetación del PDF y reforzar las validaciones finales."),
       P("<b>Decisiones propias.</b> Definí el dominio, el alcance y los requisitos funcionales. La arquitectura, los valores de resiliencia y las pruebas fueron propuestos por la herramienta; los valores se midieron "
         "en los experimentos de §6 y uno se corrigió con ese resultado."),
-      P("<b>Limitación declarada.</b> Las mediciones se hicieron en un laboratorio con procesos reales y Traefik real, sin Docker. <b>Yo debo repetir</b> <i>docker compose up</i>, <i>docker compose ps</i> y <i>python -m pytest -q</i> en mi equipo antes de la entrega."),
+      P("<b>Verificación propia.</b> Las mediciones iniciales se hicieron en un laboratorio con procesos reales y Traefik real, sin Docker. Después repetí <i>docker compose up</i>, <i>docker compose ps</i>, <i>python -m pytest -q</i> y el recorrido de la API en mi equipo (<i>evidencias/pytest-mi-maquina.txt</i>, <i>docker-compose-ps.txt</i>, <i>demo-mi-maquina.txt</i>)."),
       P("<b>Compromiso.</b> Revisé el código y puedo explicar y modificar cada parte en la sustentación individual. Declaro que lo anterior es completo y veraz."),
-      Spacer(1, 30), P("Firma: ______________________________ &nbsp;&nbsp; C.C.: ____________________ &nbsp;&nbsp; Fecha: ____ / ____ / 2026", body)]
+      Spacer(1, 24), P("Firma: <u>Darien Garcia Morales</u> &nbsp;&nbsp; Nombre: Darien Garcia Morales &nbsp;&nbsp; C.C.: 1044629517 &nbsp;&nbsp; Fecha: 29/11/2026", body)]
 
 # ------------------------------------------------------------ documento
 salida = os.path.join(AQUI, "..", "PetCare_Connect_Documento_Tecnico.pdf")
 doc = BaseDocTemplate(salida, pagesize=A4, leftMargin=1.6 * cm, rightMargin=1.6 * cm, topMargin=1.4 * cm, bottomMargin=1.6 * cm,
-                      title="PetCare Connect — Documento técnico", author="Darien")
+                      title="PetCare Connect — Documento técnico", author="Darien Garcia Morales")
 from reportlab.lib.pagesizes import landscape
 LA = landscape(A4)
 doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="f")], onPage=pie),

@@ -49,3 +49,6 @@ paso "11. Solo el edge está publicado (C1): el puerto directo de un core no res
 curl -s -o /dev/null -m 3 -w "puerto 8001 (negocios) directo: %{http_code}  (000 = sin respuesta: no está publicado)\n" http://localhost:8001/health/live
 curl -s -o /dev/null -m 3 -w "puerto 8002 (solicitudes) directo: %{http_code}\n" http://localhost:8002/health/live
 curl -s -o /dev/null -w "ruta que el edge no publica (/health/ready): %{http_code}\n" "$BASE/health/ready"
+
+paso "12. Ráfaga contra el edge -> 429 rate limit (C4)"
+seq 1 60 | xargs -P 20 -I{} curl -s -o /dev/null -w "%{http_code}\n" "$BASE/v0/inicio" | sort | uniq -c

@@ -1,10 +1,10 @@
-﻿NAME                       IMAGE                                          COMMAND                  SERVICE          CREATED         STATUS                   PORTS
-petcare-bff-1              petcare/app:local                              "uvicorn bff_usuarioÔÇª"   bff              2 minutes ago   Up 2 minutes (healthy)   
-petcare-db_negocios-1      postgres:17-alpine                             "docker-entrypoint.sÔÇª"   db_negocios      2 minutes ago   Up 2 minutes (healthy)   5432/tcp
-petcare-db_solicitudes-1   postgres:17-alpine                             "docker-entrypoint.sÔÇª"   db_solicitudes   2 minutes ago   Up 2 minutes (healthy)   5432/tcp
-petcare-edge-1             traefik:v3.6                                   "/entrypoint.sh --prÔÇª"   edge             2 minutes ago   Up 2 minutes             0.0.0.0:80->80/tcp, [::]:80->80/tcp
-petcare-emisor-1           petcare/app:local                              "uvicorn emisor_dev.ÔÇª"   emisor           2 minutes ago   Up 2 minutes (healthy)   
-petcare-negocios-1         petcare/app:local                              "uvicorn negocios_seÔÇª"   negocios         2 minutes ago   Up 2 minutes (healthy)   
-petcare-negocios-2         petcare/app:local                              "uvicorn negocios_seÔÇª"   negocios         2 minutes ago   Up 2 minutes (healthy)   
-petcare-otel-collector-1   otel/opentelemetry-collector-contrib:0.120.0   "/otelcol-contrib --ÔÇª"   otel-collector   2 minutes ago   Up 2 minutes             4317-4318/tcp, 55678-55679/tcp
-petcare-solicitudes-1      petcare/app:local                              "uvicorn solicitudesÔÇª"   solicitudes      2 minutes ago   Up 2 minutes (healthy)   
+NAME                       IMAGE                                          COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+petcare-bff-1              petcare/app:local                              "uvicorn bff_usuario…"   bff              20 seconds ago   Up 6 seconds (healthy)    
+petcare-db_negocios-1      postgres:17-alpine                             "docker-entrypoint.s…"   db_negocios      20 seconds ago   Up 18 seconds (healthy)   5432/tcp
+petcare-db_solicitudes-1   postgres:17-alpine                             "docker-entrypoint.s…"   db_solicitudes   20 seconds ago   Up 19 seconds (healthy)   5432/tcp
+petcare-edge-1             traefik:v3.6                                   "/entrypoint.sh --pr…"   edge             20 seconds ago   Up 18 seconds             0.0.0.0:80->80/tcp, [::]:80->80/tcp
+petcare-emisor-1           petcare/app:local                              "uvicorn emisor_dev.…"   emisor           20 seconds ago   Up 19 seconds (healthy)   
+petcare-negocios-1         petcare/app:local                              "uvicorn negocios_se…"   negocios         20 seconds ago   Up 12 seconds (healthy)   
+petcare-negocios-2         petcare/app:local                              "uvicorn negocios_se…"   negocios         20 seconds ago   Up 13 seconds (healthy)   
+petcare-otel-collector-1   otel/opentelemetry-collector-contrib:0.120.0   "/otelcol-contrib --…"   otel-collector   20 seconds ago   Up 18 seconds             4317-4318/tcp, 55678-55679/tcp
+petcare-solicitudes-1      petcare/app:local                              "uvicorn solicitudes…"   solicitudes      20 seconds ago   Up 13 seconds (healthy)   

@@ -1,4 +1,4 @@
-# PetCare Connect — parcial de Infraestructura de Software (código 1534)
+# PetCare Connect — Segundo Parcial, Fundamentos de Arquitectura (código 1419)
 
 Intermediario entre dueños de mascotas y negocios (veterinarias y tiendas): búsqueda por cercanía, servicio o palabra clave,
 y solicitudes de contacto que **el negocio** atiende. Este repositorio es el sistema de microservicios del parcial.
@@ -10,7 +10,7 @@ cp .env.example .env          # claves de DESARROLLO; cámbialas, no las subas a
 docker compose up -d --build
 docker compose ps             # todos "healthy" (la primera vez tarda ~1 min)
 scripts/demo.sh               # recorrido completo por el edge (http://localhost)
-python -m pytest -q           # 95 pruebas (4 de integración se omiten sin PostgreSQL)
+python -m pytest -q           # 101 pruebas (4 de integración se omiten sin PostgreSQL)
 docker compose down -v
 ```
 
