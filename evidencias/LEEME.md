@@ -20,5 +20,6 @@
 | `pytest-mi-maquina.txt` | `python -m pytest -q` en mi equipo |
 | `demo-mi-maquina.txt` | `scripts/demo.ps1` contra el edge real en Docker (401, balanceo C2, BOLA, 403, `/v0/inicio`, puertos bloqueados C1 y ráfaga 429 C4) |
 | `degradacion-docker.txt` | Prueba real en Docker deteniendo `solicitudes`: `200` con `X-Degradado: solicitudes` y `mis_solicitudes: null` (C3) |
+| `verificacion-nube-render.txt` | Verificación completa en producción (Render + Neon) el 30/11/2026: HTTPS, SQL Editor, log JSON con `trace_id`, GitHub Actions y suspensión/degradación en vivo |
 
 > Nota sobre `demo-salida.txt`: fue capturado en el laboratorio previo sin contenedores (donde `solicitudes` corría localmente en `8002`). El aislamiento real de puertos en Docker se verifica en `docker-compose-ps.txt` y `compose-config.txt`.

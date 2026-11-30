@@ -1,0 +1,33 @@
+# Evidencias de despliegue en la nube (Render + Neon) — 30/11/2026
+
+URLs públicas verificadas (HTTPS desde equipo externo / incógnito):
+- BFF + Web UI: https://pc-bff.onrender.com
+- Core negocios: https://pc-negocios.onrender.com
+- Core solicitudes: https://pc-solicitudes.onrender.com
+- Neon pc-negocios: ep-small-glitter-bck9e3qc-pooler.c-16.us-east-1.aws.neon.tech
+- Neon pc-solicitudes: ep-empty-fog-bbne7i32-pooler.c-15.us-east-1.aws.neon.tech
+- GitHub Actions CI (#1, commit 893bd40): completed successfully (36s)
+
+1. Pruebas automatizadas contra https://pc-bff.onrender.com (2026-11-30 18:37 UTC):
+- GET / (Web UI): 200 (29199 bytes)
+- F1 ataques JWT (sin token, alg:none, aud ajena, iss ajeno, vencido): todos 401
+- F2 scope insuficiente (ana -> POST /v1/negocios): 403
+- GET /v1/geocodificar?q=Chapinero: 200 (fuente=nominatim_osm, lat=4.636585, lng=-74.0650204)
+- POST /v1/negocios (luna -> Neon pc-negocios): 201 id=7 ("Veterinaria Nube Render")
+- POST /v1/solicitudes (ana -> Neon pc-solicitudes): 201 id=1
+- POST /v1/solicitudes duplicada: 409
+- GET /v1/solicitudes/1 (beto anti-BOLA): 404
+- GET /v1/inicio: 200 negocios=5 mis_solicitudes=1 degradado=False
+- GET /v0/inicio: 200 Deprecation=true Sunset=Thu, 31 Dec 2026 23:59:59 GMT
+
+2. Verificación en Neon SQL Editor (2026-11-30):
+- pc-negocios: SELECT id, nombre, tipo, visible FROM negocios ORDER BY id; -> 7 filas (ids 1..6 semilla + id 7 "Veterinaria Nube Render")
+- pc-solicitudes: SELECT id, usuario, negocio_id, estado FROM solicitudes ORDER BY id; -> 1 fila (1 | ana | 7 | ENVIADA)
+
+3. Log JSON real en Render (pc-solicitudes):
+{"nivel": "INFO", "msg": "solicitud 1 creada para el negocio 7 (tel ******4567)", "logger": "solicitudes", "trace_id": "ec1414cc8542a073bf472a514a733c37", "span_id": "78dfd785c795f46b"}
+
+4. Prueba de caos en vivo en Render (suspensión de servicio opcional pc-solicitudes):
+- Se suspendió pc-solicitudes en Render.
+- GET /v1/inicio respondió HTTP 200 con cabecera X-Degradado: solicitudes y JSON {"mis_solicitudes": null, "degradado": true, "fuentes_no_disponibles": ["solicitudes"]}; los 5 negocios cercanos siguieron cargando en el mapa y el listado.
+- Se reanudó pc-solicitudes en Render -> /health/ready = 200 {"status":"ready","dependencias":{"datos":true}} y la interfaz recuperó "Mis solicitudes enviadas" sin pérdida de datos.

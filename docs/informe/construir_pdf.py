@@ -118,8 +118,8 @@ E += [
         "y adapta sus <i>timeouts</i> al arranque en frío de Render (~60 s) y al reposo de Neon (5 min)."
     ),
     P(
-        "<b>URLs públicas (completar tras despliegue en Render).</b> BFF / Web UI: <i>https://pc-bff-XXXX.onrender.com</i> · "
-        "Core negocios: <i>https://pc-negocios-XXXX.onrender.com</i> · Core solicitudes: <i>https://pc-solicitudes-XXXX.onrender.com</i>."
+        "<b>URLs públicas en Render (verificadas por HTTPS).</b> BFF / Web UI: <i>https://pc-bff.onrender.com</i> · "
+        "Core negocios: <i>https://pc-negocios.onrender.com</i> · Core solicitudes: <i>https://pc-solicitudes.onrender.com</i>."
     ),
 ]
 
@@ -181,10 +181,10 @@ E += [
     tabla(res_tbl, [4.2, 2.8, 3.6, 7.0]),
     Spacer(1, 4),
     P(
-        "<b>Prueba de caos y degradación:</b> al suspender <i>pc-solicitudes</i> (o detener el contenedor local), el BFF detecta el fallo en <i>asyncio.gather</i>, "
-        "activa el fallback honesto en <i>/v1/inicio</i> y responde <b>HTTP 200</b> con cabecera <i>X-Degradado: solicitudes</i> y <i>mis_solicitudes: null</i>. "
-        "Si falla <i>pc-negocios</i> (fuente crítica), responde <b>HTTP 503</b> rápido y la interfaz web muestra un mensaje claro al usuario. "
-        "En <i>/v1/geocodificar</i>, si falla Nominatim/HERE o está sin red, degrada a zonas conocidas locales."
+        "<b>Prueba de caos y degradación (verificada en Render el 30/11/2026):</b> al suspender <i>pc-solicitudes</i> en el panel de Render, el BFF detectó "
+        "el fallo en <i>asyncio.gather</i>, activó el fallback honesto en <i>/v1/inicio</i> y respondió <b>HTTP 200</b> con cabecera <i>X-Degradado: solicitudes</i> "
+        "y <i>mis_solicitudes: null</i>, manteniendo visibles los 5 locales cercanos en el mapa. Al reanudar <i>pc-solicitudes</i>, <i>/health/ready</i> volvió a 200 "
+        "sin pérdida de datos en Neon. Si falla <i>pc-negocios</i> (fuente crítica), responde <b>HTTP 503</b> rápido."
     ),
 ]
 
@@ -211,7 +211,7 @@ sli_tbl = [
     ["SLI", "Medición", "SLO objetivo", "Dato medido (evidencias)"],
     ["Disponibilidad /v1/inicio", "1 − (5xx / total) en <i>pc_peticiones_total</i>", "≥ 99,5 % (30 días)", "100 % sano; 400/400 en 200 ante caída opcional"],
     ["Latencia p95 lectura", "Histograma <i>pc_duracion_segundos</i>", "< 500 ms (caliente)", "p95 = 88 ms en carga 10 req/s (máx. 1.020 ms con pausa)"],
-    ["Correlación de logs", "JSON con <i>trace_id</i> y <i>span_id</i> sin PII", "100 % logs enmascarados", "0 coordenadas en logs; teléfonos como <i>******4567</i>"],
+    ["Correlación de logs", "JSON con <i>trace_id</i> y <i>span_id</i> sin PII", "100 % logs enmascarados", "Log real Render: trace_id ec1414cc... y tel ******4567"],
 ]
 E += [
     PageBreak(),
