@@ -1,0 +1,88 @@
+# Blueprint de Render (3 servicios web gratuitos; las bases PostgreSQL viven en Neon).
+# Las variables con `sync: false` se ingresan en el panel de Render (nunca en el repositorio).
+services:
+  - type: web
+    name: pc-negocios
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn negocios_service.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PC_ENTORNO
+        value: prod
+      - key: PC_JWT_ISSUER
+        value: https://auth.petcare.local/realms/pc
+      - key: PC_JWT_AUDIENCE
+        value: petcare-api
+      - key: PC_JWT_PUBLIC_KEY
+        sync: false
+      - key: PC_BASE_DATOS_URL
+        sync: false
+
+  - type: web
+    name: pc-solicitudes
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn solicitudes_service.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/ready
+    envVars:
+      - key: PC_ENTORNO
+        value: prod
+      - key: PC_JWT_ISSUER
+        value: https://auth.petcare.local/realms/pc
+      - key: PC_JWT_AUDIENCE
+        value: petcare-api
+      - key: PC_JWT_PUBLIC_KEY
+        sync: false
+      - key: PC_BASE_DATOS_URL
+        sync: false
+      - key: PC_URL_NEGOCIOS
+        sync: false
+      # Plan gratuito: un servicio dormido tarda ~60 s en despertar.
+      - key: PC_NEGOCIOS_CONEXION_MS
+        value: "15000"
+      - key: PC_NEGOCIOS_LECTURA_MS
+        value: "60000"
+
+  - type: web
+    name: pc-bff
+    runtime: python
+    plan: free
+    region: virginia
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn bff_usuario.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /health/live
+    envVars:
+      - key: PC_ENTORNO
+        value: prod
+      - key: PC_JWT_ISSUER
+        value: https://auth.petcare.local/realms/pc
+      - key: PC_JWT_AUDIENCE
+        value: petcare-api
+      - key: PC_JWT_PUBLIC_KEY
+        sync: false
+      - key: PC_URL_NEGOCIOS
+        sync: false
+      - key: PC_URL_SOLICITUDES
+        sync: false
+      - key: PC_GEOCODER_URL
+        value: https://nominatim.openstreetmap.org/search
+      - key: PC_HERE_API_KEY
+        sync: false
+      # Timeouts ajustados al despertar en frío de Render (~60 s); mantienen la invariante de presupuesto.
+      - key: PC_PRESUPUESTO_TOTAL_MS
+        value: "180000"
+      - key: PC_NEGOCIOS_CONEXION_MS
+        value: "15000"
+      - key: PC_NEGOCIOS_LECTURA_MS
+        value: "60000"
+      - key: PC_SOLICITUDES_CONEXION_MS
+        value: "15000"
+      - key: PC_SOLICITUDES_LECTURA_MS
+        value: "60000"
+      - key: PC_SOLICITUDES_ESCRITURA_LECTURA_MS
+        value: "90000"

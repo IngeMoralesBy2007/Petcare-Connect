@@ -1,70 +1,84 @@
-# PetCare Connect — Segundo Parcial, Fundamentos de Arquitectura (código 1419)
+# PetCare Connect — Parcial Final (Despliegue en la nube)
 
-Intermediario entre dueños de mascotas y negocios (veterinarias y tiendas): búsqueda por cercanía, servicio o palabra clave,
-y solicitudes de contacto que **el negocio** atiende. Este repositorio es el sistema de microservicios del parcial.
+Plataforma de microservicios que conecta a dueños de mascotas con negocios cercanos (veterinarias y tiendas) según la ubicación GPS del dispositivo o zona buscada, y gestiona solicitudes de contacto (`ENVIADA → CONTACTADA → CERRADA`).
 
-## Arranque rápido (requiere Docker con Compose v2)
+## Arquitectura en producción (Render + Neon)
+
+| Pieza | Tipo | Rol | Plataforma |
+|---|---|---|---|
+| `pc-bff` | **Compuesto (BFF + Web UI)** | Único punto de entrada público: sirve la interfaz web con mapa Leaflet (`/`) y GPS del dispositivo, geocodifica (`/v1/geocodificar` con Nominatim OSM / HERE API + fallback), agrega `negocios` (crítica) y `solicitudes` (opcional) en `/v1/inicio` | Render Web Service |
+| `pc-negocios` | **Core** | Catálogo geoespacial (Haversine + `tsvector` español sin tildes). Exige JWT RS256 | Render Web Service |
+| `pc-solicitudes` | **Core** | Ciclo de vida de solicitudes (`ENVIADA → CONTACTADA → CERRADA`), anti-BOLA y verificación vía API de `negocios` | Render Web Service |
+| `db_negocios` | PostgreSQL 17 | Base propia del servicio `negocios` | Neon (Proyecto 1) |
+| `db_solicitudes` | PostgreSQL 17 | Base propia del servicio `solicitudes` | Neon (Proyecto 2) |
+
+---
+
+## Guía de despliegue paso a paso (Neon + Render + GitHub)
+
+### 1. Bases de datos en Neon (`neon.com`)
+Crea **dos proyectos independientes** en Neon (región US East / Virginia, la misma de Render):
+1. `pc-negocios` → copia su cadena `postgresql://usuario:clave@host/neondb?sslmode=require&channel_binding=require`.
+2. `pc-solicitudes` → copia su propia cadena de conexión.
+
+> `nucleo/datos.py` normaliza automáticamente `sslmode` y `channel_binding` para `asyncpg`, configura `timeout=30s` y reciclado de conexiones (`240s`) para tolerar el reposo automático de Neon.
+
+### 2. Claves JWT RS256 locales (nunca se suben al repositorio)
+Con Python 3.13 y dependencias instaladas (`pip install -r requirements.txt`):
+```bash
+python tools/emitir_token.py claves
+```
+Esto crea `.claves/privada.pem` y `.claves/publica.pem` (ignoradas por `.gitignore`) e imprime el valor de una línea para pegar en la variable `PC_JWT_PUBLIC_KEY` de los 3 servicios en Render.
+
+Para generar tokens de prueba o el token de demostración del docente (vigente hasta el 31/12/2026):
+```bash
+python tools/emitir_token.py token --sub ana --rol usuario
+python tools/emitir_token.py token --sub luna --rol negocio
+python tools/emitir_token.py token --sub docente --rol docente --minutos 60000
+```
+
+### 3. Publicar los 3 servicios en Render (`render.com`)
+Puedes importar `render.yaml` como **Blueprint** o crear los servicios manualmente en orden:
+
+1. **`pc-negocios`**
+   - Build: `pip install -r requirements.txt`
+   - Start: `uvicorn negocios_service.main:app --host 0.0.0.0 --port $PORT --no-access-log`
+   - Health Check Path: `/health/ready`
+   - Env vars: `PC_ENTORNO=prod`, `PC_JWT_ISSUER=https://auth.petcare.local/realms/pc`, `PC_JWT_AUDIENCE=petcare-api`, `PC_JWT_PUBLIC_KEY=<clave>`, `PC_BASE_DATOS_URL=<cadena Neon 1>`
+2. **`pc-solicitudes`**
+   - Start: `uvicorn solicitudes_service.main:app --host 0.0.0.0 --port $PORT --no-access-log`
+   - Health Check Path: `/health/ready`
+   - Env vars: `PC_ENTORNO=prod`, `PC_JWT_ISSUER`, `PC_JWT_AUDIENCE`, `PC_JWT_PUBLIC_KEY`, `PC_BASE_DATOS_URL=<cadena Neon 2>`, `PC_URL_NEGOCIOS=<URL https de pc-negocios>`, `PC_NEGOCIOS_CONEXION_MS=15000`, `PC_NEGOCIOS_LECTURA_MS=60000`
+3. **`pc-bff`**
+   - Start: `uvicorn bff_usuario.main:app --host 0.0.0.0 --port $PORT --no-access-log`
+   - Health Check Path: `/health/live`
+   - Env vars: `PC_ENTORNO=prod`, `PC_JWT_ISSUER`, `PC_JWT_AUDIENCE`, `PC_JWT_PUBLIC_KEY`, `PC_URL_NEGOCIOS=<URL https>`, `PC_URL_SOLICITUDES=<URL https>`, `PC_GEOCODER_URL=https://nominatim.openstreetmap.org/search` (o HERE API + `PC_HERE_API_KEY`), `PC_PRESUPUESTO_TOTAL_MS=180000`, `PC_NEGOCIOS_CONEXION_MS=15000`, `PC_NEGOCIOS_LECTURA_MS=60000`, `PC_SOLICITUDES_CONEXION_MS=15000`, `PC_SOLICITUDES_LECTURA_MS=60000`, `PC_SOLICITUDES_ESCRITURA_LECTURA_MS=90000`
+
+### 4. Calentar servicios antes de la sustentación
+```bash
+python tools/calentar.py https://pc-negocios.onrender.com https://pc-solicitudes.onrender.com https://pc-bff.onrender.com
+```
+*(No ejecutar en bucle continuo para no agotar las 750 horas/mes del plan gratuito).*
+
+---
+
+## Pruebas automatizadas (unitarias + PostgreSQL real)
 
 ```bash
-cp .env.example .env          # claves de DESARROLLO; cámbialas, no las subas a git
+python -m venv .venv
+# Windows: .venv\Scripts\activate   |   Linux/macOS: . .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest -q
+```
+Con PostgreSQL real (como en GitHub Actions `.github/workflows/ci.yml`):
+```bash
+PC_TEST_PG=postgresql://postgres:postgres@localhost:5432 python -m pytest -q
+```
+
+## Respaldo local con Docker Compose (Anexo D)
+
+```bash
+cp .env.example .env
 docker compose up -d --build
-docker compose ps             # todos "healthy" (la primera vez tarda ~1 min)
-scripts/demo.sh               # recorrido completo por el edge (http://localhost)
-python -m pytest -q           # 101 pruebas (4 de integración se omiten sin PostgreSQL)
-docker compose down -v
+docker compose ps
 ```
-
-Si el puerto 80 está ocupado: `PC_PUERTO_EDGE=8080 docker compose up -d` y `scripts/demo.sh http://localhost:8080`.
-Para las pruebas locales: `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt`.
-
-## Sistema
-
-| Pieza | Tipo | Rol |
-|---|---|---|
-| `edge` (Traefik v3) | Borde | Único puerto publicado; enruta por prefijo; rate limit 20 req/s (ráfaga 40) |
-| `negocios` ×2 | Core | Catálogo y búsqueda (haversine + texto `spanish`); dos réplicas balanceadas |
-| `solicitudes` | Core | Ciclo ENVIADA → CONTACTADA → CERRADA; consulta a `negocios` con el token del usuario |
-| `bff` | Compuesto | `/v1/inicio` agrega negocios (crítica) y solicitudes (opcional) y degrada con honestidad |
-| `emisor` | Solo desarrollo | Publica JWKS y emite JWT (sustituye a un IdP real) |
-| `db_negocios`, `db_solicitudes` | PostgreSQL 17 | Una base por servicio |
-| `otel-collector` | Observabilidad | Recibe trazas OTLP |
-
-Código común en `nucleo/` (config, salud, resiliencia, presupuesto, seguridad, telemetría, métricas).
-
-## Dónde está cada requisito
-
-| Requisito | Dónde |
-|---|---|
-| ≥2 servicios core, ≥1 BFF | `negocios_service/`, `solicitudes_service/`, `bff_usuario/` |
-| Configuración sin secretos en el código | `nucleo/config.py`, `.env.example`, `.gitignore`, prueba `test_semana2_configuracion.py` |
-| Salud (live/startup/ready) | `nucleo/salud.py`, `tests/test_semana4_salud.py` |
-| Resiliencia: timeouts, reintentos, breaker | `nucleo/resiliencia.py`, `nucleo/presupuesto.py`, `tests/test_semana5_resiliencia.py`, `tests/test_presupuesto.py` |
-| Observabilidad: logs con `trace_id`, trazas, RED | `nucleo/telemetria.py`, `nucleo/metricas.py`, `tests/test_semana6_observabilidad.py` |
-| Seguridad: JWT/JWKS, scopes, BOLA | `nucleo/seguridad.py`, `tests/test_semana7_seguridad.py` |
-| Versionado y deprecación | `/v1` y `/v0/inicio` (`Deprecation`, `Sunset`, `Link`) en `bff_usuario/main.py` |
-| Diagramas fuente | `docs/*.puml` (+ imágenes `.png`) |
-| Evidencias | `evidencias/` (ver `evidencias/LEEME.md`) |
-| Informe técnico (≤12 pág.) | `docs/PetCare_Connect_Documento_Tecnico.pdf` |
-
-## Cómo obtener un token
-
-```bash
-curl -s -X POST http://localhost/auth/token -H 'Content-Type: application/json' \
-  -d '{"usuario":"ana","clave":"<la de PC_USUARIOS en tu .env>"}'
-```
-Roles de ejemplo: `ana` (usuario), `beto` (usuario), `luna` (negocio).
-
-## Experimentos de caos
-
-Resultados medidos y su análisis: `evidencias/caos-resumen.md`. Con Compose, la idea de cada uno:
-`docker compose stop solicitudes` (falla opcional), `docker compose stop negocios` (falla crítica),
-`docker compose pause negocios` (dependencia colgada), `docker compose stop db_negocios` (cae la base).
-Generador de carga: `python scripts/carga.py --help`.
-
-## Límites conocidos
-
-- Las evidencias se midieron en un laboratorio con procesos reales y Traefik real, **no** con `docker compose up`
-  (el entorno de preparación no alcanzaba Docker Hub). Captura `docker compose ps` en tu máquina (ver `evidencias/LEEME.md`).
-- `emisor` es solo para desarrollo; en producción se reemplaza por un IdP (misma validación JWKS, sin cambios en los servicios).
-- Con tráfico muy bajo (<10 peticiones en la ventana) el breaker no abre: cada llamada falla por su propio timeout.
-- App Android, notificaciones y publicaciones quedan como evolución futura, fuera de este parcial.

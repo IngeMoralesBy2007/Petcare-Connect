@@ -1,8 +1,8 @@
-"""F1–F3 — Validación de JWT, autorización por scopes y dueño tomado del token.
+"""F1–F3 / C3 — Validación de JWT (JWKS o clave pública PEM), scopes y dueño desde el token.
 
-Validación completa (F1), en este orden:
+Validación completa, en este orden:
   1. El token trae `kid`; si no, se rechaza (también cubre `alg: none`).
-  2. La clave pública se busca por `kid` en el JWKS del emisor (caché con TTL).
+  2. La clave pública sale del proveedor de pruebas, del JWKS (caché con TTL) o de `PC_JWT_PUBLIC_KEY`.
   3. El algoritmo lo fija el SERVIDOR (config), nunca el encabezado del token.
   4. Se verifica la firma.  5. `iss` debe ser el emisor esperado.
   6. `aud` debe ser este sistema (un token emitido para otro servicio se rechaza).
@@ -28,7 +28,7 @@ bearer = HTTPBearer(auto_error=False)  # el 401 lo damos nosotros, con WWW-Authe
 
 ProveedorClave = Callable[[str], object]
 _proveedor: ProveedorClave | None = None
-_jwks: PyJWKClient | None = None
+_jwks: tuple[str, PyJWKClient] | None = None
 
 CLAIMS_OBLIGATORIOS = ["exp", "nbf", "iat", "iss", "aud", "sub"]
 
@@ -39,12 +39,20 @@ def fijar_proveedor_clave(p: ProveedorClave | None) -> None:
     _proveedor = p
 
 
-def _clave_por_jwks(kid: str) -> object:
+def _clave_por_jwks(url: str, kid: str) -> object:
     global _jwks
-    if _jwks is None:
-        _jwks = PyJWKClient(cargar(AjustesComunes).jwt_jwks_url, cache_keys=True, lifespan=300, timeout=2)
+    if _jwks is None or _jwks[0] != url:
+        _jwks = (url, PyJWKClient(url, cache_keys=True, lifespan=300, timeout=2))
     # kid desconocido -> PyJWKClientError (subclase de PyJWTError) -> 401
-    return _jwks.get_signing_key(kid).key
+    return _jwks[1].get_signing_key(kid).key
+
+
+def _clave_configurada(cfg: AjustesComunes, kid: str) -> object:
+    if cfg.jwt_jwks_url.strip():
+        return _clave_por_jwks(cfg.jwt_jwks_url.strip(), kid)
+    if cfg.jwt_public_key.strip():
+        return cfg.jwt_public_key.replace("\\n", "\n")
+    raise jwt.InvalidKeyError("Sin clave pública ni JWKS configurado")
 
 
 class Identidad(BaseModel):
@@ -58,7 +66,7 @@ def decodificar(token: str) -> dict:
     kid = jwt.get_unverified_header(token).get("kid")
     if not kid:
         raise jwt.InvalidTokenError("falta kid")
-    clave = (_proveedor or _clave_por_jwks)(kid)
+    clave = _proveedor(kid) if _proveedor else _clave_configurada(cfg, kid)
     return jwt.decode(
         token,
         clave,

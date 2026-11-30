@@ -41,7 +41,12 @@ def crear_app(repo: Repositorio | None = None, exportador=None, sembrar: bool | 
     cfg = cargar(AjustesNegocios)  # B1: si falta una variable obligatoria, falla aquí
     bd: BaseDatos | None = None
     if repo is None:
-        bd = BaseDatos(cfg.base_datos_url.get_secret_value(), ESQUEMA, cfg.base_datos_timeout_s)
+        bd = BaseDatos(
+            cfg.base_datos_url.get_secret_value(),
+            ESQUEMA,
+            cfg.base_datos_timeout_s,
+            cfg.base_datos_max_inactividad_s,
+        )
         repo = RepoPostgres(bd)
     salud = Salud({"datos": repo.sonda})  # B2: solo la base PROPIA
     quiere_semilla = cfg.cargar_semilla if sembrar is None else sembrar

@@ -1,0 +1,52 @@
+@startuml 05-despliegue-nube
+title Diagrama de despliegue en la nube — Render (Free) + Neon (PostgreSQL)
+skinparam dpi 140
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+
+actor "Docente / Usuario\n(Navegador web)" as C
+
+node "Navegador del Cliente" {
+  component "Geolocation API (GPS)\n+ Mapa Leaflet" as UI
+}
+
+cloud "Internet / HTTPS" as NET
+
+node "Render · Plan Free (Virginia, US-East)" {
+  node "Web Service: pc-bff" as BFF {
+    artifact "bff_usuario.main:app\nPuerto $PORT · /health/live" as BFF_APP
+    note bottom of BFF_APP
+      Timeouts Render:
+      conexión 15s · lectura 60s
+      escritura 90s · total 180s
+      PC_JWT_PUBLIC_KEY (env)
+    end note
+  }
+  node "Web Service: pc-negocios" as NEG {
+    artifact "negocios_service.main:app\nPuerto $PORT · /health/ready" as NEG_APP
+  }
+  node "Web Service: pc-solicitudes" as SOL {
+    artifact "solicitudes_service.main:app\nPuerto $PORT · /health/ready" as SOL_APP
+  }
+}
+
+cloud "Neon · PostgreSQL 17 Gestionado" {
+  database "Proyecto 1: pc_negocios\n?sslmode=require" as DBN
+  database "Proyecto 2: pc_solicitudes\n?sslmode=require" as DBS
+}
+
+cloud "Proveedor Externo (Opcional)" {
+  component "Nominatim OSM / HERE API\n(fallback local si falla)" as GEO
+}
+
+C --> UI : Usa en ventana\nde incógnito
+UI --> NET : Única URL pública\n(BFF + /v1/*)
+NET --> BFF_APP : HTTPS
+BFF_APP --> NEG_APP : HTTPS (token relay + breaker)
+BFF_APP --> SOL_APP : HTTPS (token relay + breaker)
+BFF_APP --> GEO : HTTPS /v1/geocodificar
+SOL_APP --> NEG_APP : HTTPS GET /v1/negocios/{id}
+NEG_APP --> DBN : asyncpg SSL\ntimeout 30s
+SOL_APP --> DBS : asyncpg SSL\ntimeout 30s
+@enduml

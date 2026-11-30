@@ -1,0 +1,45 @@
+@startuml 06-modelo-datos
+title Modelo de datos — Una base PostgreSQL por servicio core (sin FK cruzadas)
+skinparam dpi 140
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+
+package "Neon Proyecto 1: db_negocios" {
+  entity "negocios" as N {
+    * id : BIGSERIAL <<PK>>
+    --
+    * dueno : TEXT <<IX ix_negocios_dueno>>
+    * nombre : TEXT
+    * tipo : TEXT <<CHECK IN ('VETERINARIA','TIENDA','AMBOS')>>
+    * descripcion : TEXT
+    * direccion : TEXT
+    * lat : DOUBLE PRECISION <<IX ix_negocios_geo>>
+    * lng : DOUBLE PRECISION <<IX ix_negocios_geo>>
+    * servicios : TEXT[]
+    * visible : BOOLEAN
+    * busqueda : TSVECTOR <<GIN ix_negocios_busqueda>>
+    * creado : TIMESTAMPTZ
+  }
+}
+
+package "Neon Proyecto 2: db_solicitudes" {
+  entity "solicitudes" as S {
+    * id : BIGSERIAL <<PK>>
+    --
+    * usuario : TEXT <<IX ix_solicitudes_usuario>>
+    * negocio_id : BIGINT <<IX ix_solicitudes_negocio>>
+    servicio : TEXT
+    * mensaje : TEXT
+    * telefono : TEXT
+    * estado : TEXT <<CHECK IN ('ENVIADA','CONTACTADA','CERRADA')>>
+    nota_negocio : TEXT
+    * creada : TIMESTAMPTZ
+    * actualizada : TIMESTAMPTZ
+    --
+    <<UX ux_solicitud_enviada (usuario, negocio_id) WHERE estado='ENVIADA'>>
+  }
+}
+
+S::negocio_id ..> N::id : Referencia lógica por API\n(GET /v1/negocios/{id})\nNUNCA clave foránea SQL
+@enduml

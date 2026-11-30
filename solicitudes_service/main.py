@@ -64,7 +64,12 @@ def crear_app(repo: Repositorio | None = None, exportador=None, transporte_negoc
     cfg = cargar(AjustesSolicitudes)
     bd: BaseDatos | None = None
     if repo is None:
-        bd = BaseDatos(cfg.base_datos_url.get_secret_value(), ESQUEMA, cfg.base_datos_timeout_s)
+        bd = BaseDatos(
+            cfg.base_datos_url.get_secret_value(),
+            ESQUEMA,
+            cfg.base_datos_timeout_s,
+            cfg.base_datos_max_inactividad_s,
+        )
         repo = RepoPostgres(bd)
     salud = Salud({"datos": repo.sonda})  # solo la base PROPIA (nunca «negocios»)
 

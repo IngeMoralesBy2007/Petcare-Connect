@@ -11,7 +11,7 @@ Reglas del proyecto:
 from functools import lru_cache
 from typing import Literal, TypeVar
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,21 +28,31 @@ class AjustesComunes(_Base):
     """Lo que comparte todo servicio que valida tokens y emite telemetría."""
 
     entorno: Literal["dev", "test", "prod"] = "dev"
-    # --- JWT (F1): obligatorios, sin valor por defecto ---
+    # --- JWT (F1): algoritmo fijo y al menos una fuente de clave pública ---
     jwt_issuer: str
     jwt_audience: str
-    jwt_jwks_url: str
+    jwt_jwks_url: str = ""
+    jwt_public_key: str = ""  # PEM en una sola línea con \n (Render / producción)
     jwt_algoritmo: Literal["RS256", "ES256"] = "RS256"
     jwt_tolerancia_s: int = Field(default=30, ge=0, le=120)
     # --- Telemetría (E1/E2) ---
     trazas_consola: bool = False  # solo para depuración local: spans a stdout
+
+    @model_validator(mode="after")
+    def _exigir_clave_o_jwks(self) -> "AjustesComunes":
+        if not self.jwt_jwks_url.strip() and not self.jwt_public_key.strip():
+            raise ValueError("Defina PC_JWT_JWKS_URL o PC_JWT_PUBLIC_KEY")
+        return self
 
 
 class AjustesDatos(AjustesComunes):
     """Servicios core: cada uno con SU base de datos (nadie lee la de otro)."""
 
     base_datos_url: SecretStr  # obligatorio: lleva la contraseña
-    base_datos_timeout_s: float = Field(default=1.0, gt=0, le=10)
+    # Neon se suspende tras 5 min de inactividad: timeout de 30 s tolera el despertar
+    # y reciclado a 240 s renueva conexiones antes de que Neon las cierre.
+    base_datos_timeout_s: float = Field(default=30.0, gt=0, le=60)
+    base_datos_max_inactividad_s: float = Field(default=240.0, gt=0, le=600)
 
 
 class _Resiliencia(_Base):
@@ -91,6 +101,13 @@ class AjustesBff(AjustesComunes, _Resiliencia):
     # a su vez consulta a negocios antes de guardar.
     solicitudes_escritura_lectura_ms: int = 900
     trabajo_propio_ms: int = 100  # validar JWT + agregar respuesta
+    # Geocodificación y lugares cercanos (HERE API u OpenStreetMap Nominatim por entorno).
+    geocoder_url: str = ""
+    here_api_key: SecretStr = Field(default=SecretStr(""))
+    geocoder_conexion_ms: int = 1000
+    geocoder_lectura_ms: int = 2500
+    # Opcional: URL del emisor local (solo desarrollo con Docker Compose).
+    url_emisor: str = ""
 
 
 class AjustesEmisor(_Base):

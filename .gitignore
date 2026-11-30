@@ -1,7 +1,10 @@
 .env
+.claves/
 .venv/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 *.log
+*.db
+*.zip

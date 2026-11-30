@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PetCare Connect — Veterinarias y Tiendas Cercanas</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #162336;
+      --muted: #5b6b80;
+      --brand: #1f6feb;
+      --brand-dark: #1554b8;
+      --ok: #137333;
+      --warn-bg: #fff8e1;
+      --warn-border: #f2b705;
+      --err-bg: #fdecea;
+      --err-border: #d93025;
+      --line: #dbe3ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: linear-gradient(120deg, #123c73, #1f6feb);
+      color: #fff;
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .container { max-width: 1180px; margin: 16px auto; padding: 0 14px 32px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 6px rgba(18, 35, 58, 0.04);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .grow { flex: 1 1 200px; }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #c5d1e0;
+      border-radius: 7px;
+      font: inherit;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+    button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--brand);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button:hover { background: var(--brand-dark); }
+    button.sec { background: #e8eef6; color: var(--ink); }
+    button.sec:hover { background: #d6e1f0; }
+    button.ok { background: var(--ok); }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tabs button { background: #e6edf7; color: var(--ink); }
+    .tabs button.active { background: var(--brand); color: #fff; }
+    .hidden { display: none !important; }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    #map { width: 100%; height: 420px; border-radius: 10px; border: 1px solid var(--line); background: #e8eef6; }
+    .banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      border-left: 4px solid;
+    }
+    .banner.warn { background: var(--warn-bg); border-color: var(--warn-border); }
+    .banner.err { background: var(--err-bg); border-color: var(--err-border); }
+    .banner.info { background: #e8f1ff; border-color: var(--brand); }
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px 12px;
+      margin-bottom: 10px;
+      background: #fcfdff;
+    }
+    .item h3 { margin: 0 0 4px; font-size: 1rem; display: flex; justify-content: space-between; gap: 8px; }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e8f1ff;
+      color: var(--brand-dark);
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+    .chip { font-size: 0.74rem; background: #eef3f9; padding: 2px 8px; border-radius: 999px; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      margin: 8px 0 0;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 9999;
+    }
+    .modal { background: #fff; border-radius: 10px; max-width: 440px; width: 100%; padding: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🐾 PetCare Connect</h1>
+      <p>Veterinarias y tiendas cercanas según la ubicación de tu dispositivo (Arquitectura de Microservicios · BFF)</p>
+    </div>
+    <div id="tokenStatus" class="muted" style="color:#dbeafe;">Sin token JWT</div>
+  </header>
+
+  <div class="container">
+    <!-- Autenticación JWT -->
+    <div class="card">
+      <div class="row">
+        <div class="grow">
+          <label for="jwtInput">Token JWT (generado con <code>tools/emitir_token.py</code> o el emisor local)</label>
+          <input id="jwtInput" type="password" placeholder="Pega aquí tu Bearer JWT..." />
+        </div>
+        <div>
+          <button type="button" onclick="guardarToken()">Aplicar token</button>
+          <button type="button" class="sec" onclick="limpiarToken()">Cerrar sesión</button>
+        </div>
+      </div>
+      <div id="claimsInfo" class="muted" style="margin-top:6px;"></div>
+    </div>
+
+    <div id="alertaGlobal"></div>
+
+    <div class="tabs">
+      <button id="tabBtnExplorar" class="active" onclick="verTab('explorar')">Explorar y Solicitar</button>
+      <button id="tabBtnNegocio" onclick="verTab('negocio')">Panel de Negocio</button>
+      <button id="tabBtnEstado" onclick="verTab('estado')">Salud y Resiliencia</button>
+    </div>
+
+    <!-- TAB 1: EXPLORAR -->
+    <section id="tab-explorar">
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <label for="zonaInput">Buscar zona / dirección (Geocodificador BFF)</label>
+            <input id="zonaInput" placeholder="Ej: Chapinero, Usaquén, Parque 93..." />
+          </div>
+          <div>
+            <button type="button" class="sec" onclick="buscarZona()">Ir a zona</button>
+            <button type="button" onclick="usarUbicacionDispositivo()">📍 Mi ubicación GPS</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div>
+            <label for="latInput">Latitud</label>
+            <input id="latInput" type="number" step="any" value="4.65" />
+          </div>
+          <div>
+            <label for="lngInput">Longitud</label>
+            <input id="lngInput" type="number" step="any" value="-74.06" />
+          </div>
+          <div>
+            <label for="radioInput">Radio (km)</label>
+            <input id="radioInput" type="number" min="1" max="50" value="5" />
+          </div>
+          <div class="grow">
+            <label for="qInput">¿Qué buscas?</label>
+            <input id="qInput" placeholder="peluquería, vacunación, urgencias, comida..." />
+          </div>
+          <div>
+            <label for="tipoInput">Tipo</label>
+            <select id="tipoInput">
+              <option value="">Todos</option>
+              <option value="VETERINARIA">Veterinaria</option>
+              <option value="TIENDA">Tienda</option>
+              <option value="AMBOS">Ambos</option>
+            </select>
+          </div>
+          <div>
+            <button type="button" onclick="cargarInicio()">Buscar locales cercanos</button>
+          </div>
+        </div>
+        <div id="geoInfo" class="muted" style="margin-top:6px;"></div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div id="map"></div>
+          <p class="muted" style="margin:6px 0 0;">Tip: también puedes hacer clic en el mapa para fijar tu punto de búsqueda (o coordenadas al registrar un negocio).</p>
+        </div>
+        <div>
+          <div class="card">
+            <h2 style="margin:0 0 8px; font-size:1.05rem;">Locales cercanos encontrados</h2>
+            <div id="listaNegocios" class="muted">Pega tu token y presiona "Buscar locales cercanos".</div>
+          </div>
+          <div class="card">
+            <h2 style="margin:0 0 8px; font-size:1.05rem;">Mis solicitudes enviadas</h2>
+            <div id="listaMisSolicitudes" class="muted">Aún sin consultar.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: NEGOCIO -->
+    <section id="tab-negocio" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h2 style="margin:0 0 10px; font-size:1.05rem;">Registrar nuevo negocio (requiere scope <code>negocios:escribir</code>)</h2>
+          <div class="row">
+            <div class="grow">
+              <label>Nombre</label>
+              <input id="nNombre" placeholder="Veterinaria San Roque" />
+            </div>
+            <div>
+              <label>Tipo</label>
+              <select id="nTipo">
+                <option value="VETERINARIA">VETERINARIA</option>
+                <option value="TIENDA">TIENDA</option>
+                <option value="AMBOS">AMBOS</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <label>Dirección</label>
+            <input id="nDir" placeholder="Cra 15 # 72-30, Bogotá" />
+          </div>
+          <div style="margin-top:8px;">
+            <label>Descripción</label>
+            <textarea id="nDesc" rows="2" placeholder="Consulta general, vacunación y peluquería"></textarea>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <div class="grow">
+              <label>Servicios (separados por coma)</label>
+              <input id="nServ" value="consulta, vacunación, peluquería" />
+            </div>
+            <div>
+              <label>Lat</label>
+              <input id="nLat" type="number" step="any" value="4.65" />
+            </div>
+            <div>
+              <label>Lng</label>
+              <input id="nLng" type="number" step="any" value="-74.06" />
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <button type="button" onclick="registrarNegocio()">Publicar negocio</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="row" style="justify-content:space-between; align-items:center;">
+              <h2 style="margin:0; font-size:1.05rem;">Mis negocios publicados</h2>
+              <button type="button" class="sec" onclick="cargarPanelNegocio()">Actualizar</button>
+            </div>
+            <div id="listaMisNegocios" class="muted" style="margin-top:8px;">Sin datos.</div>
+          </div>
+          <div class="card">
+            <h2 style="margin:0 0 8px; font-size:1.05rem;">Solicitudes recibidas (con teléfono del dueño de mascota)</h2>
+            <div id="listaRecibidas" class="muted">Sin datos.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ESTADO Y RESILIENCIA -->
+    <section id="tab-estado" class="hidden">
+      <div class="card">
+        <div class="row">
+          <button type="button" onclick="consultarSalud('/health/live')">Probar /health/live</button>
+          <button type="button" onclick="consultarSalud('/health/ready')">Probar /health/ready</button>
+          <button type="button" onclick="consultarSalud('/v1/estado-resiliencia')">Estado de Breakers</button>
+          <button type="button" class="sec" onclick="consultarV0()">Probar /v0/inicio (Deprecation)</button>
+        </div>
+        <pre id="salidaEstado">Presiona un botón para inspeccionar el estado del BFF.</pre>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL SOLICITUD -->
+  <div id="modalSol" class="modal-backdrop hidden">
+    <div class="modal">
+      <h2 style="margin:0 0 8px; font-size:1.1rem;">Solicitar contacto</h2>
+      <p id="modalNegocioTitulo" class="muted"></p>
+      <input type="hidden" id="modalNegocioId" />
+      <div style="margin-top:8px;">
+        <label>Servicio de interés (opcional)</label>
+        <input id="solServ" placeholder="peluquería" />
+      </div>
+      <div style="margin-top:8px;">
+        <label>Mensaje</label>
+        <textarea id="solMsg" rows="2" placeholder="Hola, quiero agendar cita para mi mascota"></textarea>
+      </div>
+      <div style="margin-top:8px;">
+        <label>Teléfono de contacto</label>
+        <input id="solTel" placeholder="3001234567" />
+      </div>
+      <div class="row" style="margin-top:12px; justify-content:flex-end;">
+        <button type="button" class="sec" onclick="cerrarModal()">Cancelar</button>
+        <button type="button" class="ok" onclick="enviarSolicitud()">Enviar solicitud</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const TOKEN_KEY = "petcare_jwt";
+    let map = null, capaMarcadores = null, circuloRadio = null, pinUsuario = null;
+
+    function tokenActual() { return localStorage.getItem(TOKEN_KEY) || ""; }
+
+    function decodificarClaims(tok) {
+      try {
+        const payload = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        return JSON.parse(decodeURIComponent(escape(atob(payload))));
+      } catch { return null; }
+    }
+
+    function actualizarVistaToken() {
+      const tok = tokenActual();
+      const st = document.getElementById("tokenStatus");
+      const info = document.getElementById("claimsInfo");
+      document.getElementById("jwtInput").value = tok;
+      if (!tok) {
+        st.textContent = "Sin token JWT";
+        info.textContent = "Pega un token válido para consultar negocios cercanos o gestionar solicitudes.";
+        return;
+      }
+      const c = decodificarClaims(tok);
+      if (!c) {
+        st.textContent = "Token cargado";
+        info.textContent = "Formato de token no estándar.";
+        return;
+      }
+      const exp = c.exp ? new Date(c.exp * 1000).toLocaleString() : "sin exp";
+      st.textContent = `Sesión: ${c.sub || "?"}`;
+      info.textContent = `Usuario: ${c.sub} | Scopes: ${c.scope || "ninguno"} | Expira: ${exp}`;
+    }
+
+    function guardarToken() {
+      localStorage.setItem(TOKEN_KEY, document.getElementById("jwtInput").value.trim());
+      actualizarVistaToken();
+      mostrarAlerta("info", "Token guardado en el navegador. Ya puedes consultar los endpoints protegidos.");
+    }
+
+    function limpiarToken() {
+      localStorage.removeItem(TOKEN_KEY);
+      actualizarVistaToken();
+    }
+
+    function verTab(nombre) {
+      for (const t of ["explorar", "negocio", "estado"]) {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== nombre);
+      }
+      document.getElementById("tabBtnExplorar").classList.toggle("active", nombre === "explorar");
+      document.getElementById("tabBtnNegocio").classList.toggle("active", nombre === "negocio");
+      document.getElementById("tabBtnEstado").classList.toggle("active", nombre === "estado");
+      if (nombre === "explorar" && map) setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    function mostrarAlerta(tipo, texto) {
+      const box = document.getElementById("alertaGlobal");
+      box.textContent = "";
+      if (!texto) return;
+      const d = document.createElement("div");
+      d.className = `banner ${tipo}`;
+      d.textContent = texto;
+      box.appendChild(d);
+    }
+
+    async function apiFetch(ruta, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      const tok = tokenActual();
+      if (tok) headers["Authorization"] = "Bearer " + tok;
+      if (opts.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+      const r = await fetch(ruta, { ...opts, headers });
+      const texto = await r.text();
+      let data = null;
+      try { data = texto ? JSON.parse(texto) : null; } catch { data = texto; }
+      return { ok: r.ok, status: r.status, headers: r.headers, data };
+    }
+
+    function iniciarMapa() {
+      if (typeof L === "undefined") {
+        document.getElementById("map").textContent = "Mapa interactivo no disponible sin conexión a CDN; el listado sigue funcionando.";
+        return;
+      }
+      map = L.map("map").setView([4.65, -74.06], 13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "© OpenStreetMap"
+      }).addTo(map);
+      capaMarcadores = L.layerGroup().addTo(map);
+      map.on("click", (e) => {
+        const lat = Number(e.latlng.lat.toFixed(5));
+        const lng = Number(e.latlng.lng.toFixed(5));
+        document.getElementById("latInput").value = lat;
+        document.getElementById("lngInput").value = lng;
+        document.getElementById("nLat").value = lat;
+        document.getElementById("nLng").value = lng;
+        dibujarPosicionUsuario(lat, lng, Number(document.getElementById("radioInput").value || 5));
+      });
+      dibujarPosicionUsuario(4.65, -74.06, 5);
+    }
+
+    function dibujarPosicionUsuario(lat, lng, radioKm) {
+      if (!map) return;
+      if (pinUsuario) map.removeLayer(pinUsuario);
+      if (circuloRadio) map.removeLayer(circuloRadio);
+      pinUsuario = L.circleMarker([lat, lng], { radius: 8, color: "#1554b8", fillColor: "#1f6feb", fillOpacity: 0.9 })
+        .bindPopup("Tu ubicación de búsqueda")
+        .addTo(map);
+      circuloRadio = L.circle([lat, lng], { radius: radioKm * 1000, color: "#1f6feb", weight: 1, fillOpacity: 0.08 }).addTo(map);
+      map.setView([lat, lng], 13);
+    }
+
+    function usarUbicacionDispositivo() {
+      if (!navigator.geolocation) {
+        mostrarAlerta("warn", "Tu navegador no soporta geolocalización; ingresa latitud/longitud o busca una zona.");
+        return;
+      }
+      document.getElementById("geoInfo").textContent = "Obteniendo coordenadas del dispositivo...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(5));
+          const lng = Number(pos.coords.longitude.toFixed(5));
+          document.getElementById("latInput").value = lat;
+          document.getElementById("lngInput").value = lng;
+          document.getElementById("nLat").value = lat;
+          document.getElementById("nLng").value = lng;
+          document.getElementById("geoInfo").textContent = `Ubicación del dispositivo obtenida (precisión ±${Math.round(pos.coords.accuracy)} m).`;
+          dibujarPosicionUsuario(lat, lng, Number(document.getElementById("radioInput").value || 5));
+          if (tokenActual()) cargarInicio();
+        },
+        (err) => {
+          document.getElementById("geoInfo").textContent = "No se obtuvo permiso de ubicación (" + err.message + "). Puedes buscar una zona o hacer clic en el mapa.";
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    async function buscarZona() {
+      const q = document.getElementById("zonaInput").value.trim();
+      if (q.length < 2) return;
+      const r = await apiFetch(`/v1/geocodificar?q=${encodeURIComponent(q)}`);
+      if (!r.ok) {
+        mostrarAlerta("err", `Error ${r.status}: ${r.data?.detail || "Token requerido o sin scope negocios:leer"}`);
+        return;
+      }
+      document.getElementById("latInput").value = r.data.lat;
+      document.getElementById("lngInput").value = r.data.lng;
+      document.getElementById("geoInfo").textContent = `Zona: ${r.data.etiqueta} (fuente: ${r.data.fuente})`;
+      dibujarPosicionUsuario(r.data.lat, r.data.lng, Number(document.getElementById("radioInput").value || 5));
+      cargarInicio();
+    }
+
+    async function cargarInicio() {
+      mostrarAlerta("", "");
+      const lat = document.getElementById("latInput").value;
+      const lng = document.getElementById("lngInput").value;
+      const radio = document.getElementById("radioInput").value || 5;
+      const q = document.getElementById("qInput").value.trim();
+      const tipo = document.getElementById("tipoInput").value;
+
+      const params = new URLSearchParams({ radio_km: radio });
+      if (lat && lng) { params.set("lat", lat); params.set("lng", lng); }
+      if (q.length >= 2) params.set("q", q);
+      if (tipo) params.set("tipo", tipo);
+
+      dibujarPosicionUsuario(Number(lat), Number(lng), Number(radio));
+      const r = await apiFetch(`/v1/inicio?${params.toString()}`);
+      if (!r.ok) {
+        const msg = r.data?.detail || r.data?.error || `HTTP ${r.status}`;
+        mostrarAlerta("err", `No se pudo cargar /v1/inicio (${r.status}): ${msg}`);
+        return;
+      }
+      if (r.data.degradado) {
+        mostrarAlerta("warn", `Modo degradado (X-Degradado: ${r.headers.get("X-Degradado") || "solicitudes"}): el servicio de solicitudes no respondió; mostrando locales cercanos sin inventar datos.`);
+      }
+      renderNegocios(r.data.negocios || []);
+      renderMisSolicitudes(r.data.mis_solicitudes, r.data.degradado);
+    }
+
+    function renderNegocios(items) {
+      const cont = document.getElementById("listaNegocios");
+      cont.textContent = "";
+      if (capaMarcadores) capaMarcadores.clearLayers();
+      if (!items.length) {
+        cont.textContent = "No hay locales en ese radio o con esos filtros.";
+        return;
+      }
+      for (const n of items) {
+        const card = document.createElement("div");
+        card.className = "item";
+
+        const h3 = document.createElement("h3");
+        const titulo = document.createElement("span");
+        titulo.textContent = n.nombre;
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = n.distancia_km != null ? `${n.tipo} · ${n.distancia_km} km` : n.tipo;
+        h3.append(titulo, badge);
+
+        const dir = document.createElement("div");
+        dir.className = "muted";
+        dir.textContent = `${n.direccion} — ${n.descripcion}`;
+
+        const chips = document.createElement("div");
+        chips.className = "chips";
+        for (const s of (n.servicios || [])) {
+          const c = document.createElement("span");
+          c.className = "chip";
+          c.textContent = s;
+          chips.appendChild(c);
+        }
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Solicitar contacto";
+        btn.onclick = () => abrirModal(n);
+
+        card.append(h3, dir, chips, btn);
+        cont.appendChild(card);
+
+        if (capaMarcadores) {
+          const m = L.marker([n.lat, n.lng]).addTo(capaMarcadores);
+          const pop = document.createElement("div");
+          const strong = document.createElement("strong");
+          strong.textContent = n.nombre;
+          const p = document.createElement("div");
+          p.textContent = `${n.tipo} · ${n.distancia_km ?? ""} km · ${n.direccion}`;
+          pop.append(strong, p);
+          m.bindPopup(pop);
+        }
+      }
+    }
+
+    function renderMisSolicitudes(lista, degradado) {
+      const cont = document.getElementById("listaMisSolicitudes");
+      cont.textContent = "";
+      if (degradado || lista === null) {
+        cont.textContent = "No disponible temporalmente (servicio solicitudes degradado).";
+        return;
+      }
+      if (!lista.length) {
+        cont.textContent = "No tienes solicitudes registradas.";
+        return;
+      }
+      for (const s of lista) {
+        const d = document.createElement("div");
+        d.className = "item";
+        d.textContent = `#${s.id} · Negocio ${s.negocio_id} · Estado: ${s.estado} — "${s.mensaje}"`;
+        cont.appendChild(d);
+      }
+    }
+
+    function abrirModal(negocio) {
+      document.getElementById("modalNegocioId").value = negocio.id;
+      document.getElementById("modalNegocioTitulo").textContent = `${negocio.nombre} (${negocio.direccion})`;
+      document.getElementById("modalSol").classList.remove("hidden");
+    }
+
+    function cerrarModal() { document.getElementById("modalSol").classList.add("hidden"); }
+
+    async function enviarSolicitud() {
+      const body = {
+        negocio_id: Number(document.getElementById("modalNegocioId").value),
+        servicio: document.getElementById("solServ").value.trim() || null,
+        mensaje: document.getElementById("solMsg").value.trim(),
+        telefono: document.getElementById("solTel").value.trim(),
+      };
+      const r = await apiFetch("/v1/solicitudes", { method: "POST", body: JSON.stringify(body) });
+      cerrarModal();
+      if (!r.ok) {
+        mostrarAlerta("err", `Error ${r.status}: ${r.data?.detail || r.data?.error || "No se pudo crear la solicitud"}`);
+        return;
+      }
+      mostrarAlerta("info", `Solicitud #${r.data.id} creada en estado ${r.data.estado}.`);
+      cargarInicio();
+    }
+
+    async function registrarNegocio() {
+      const servicios = document.getElementById("nServ").value.split(",").map(s => s.trim()).filter(Boolean);
+      const body = {
+        nombre: document.getElementById("nNombre").value.trim(),
+        tipo: document.getElementById("nTipo").value,
+        direccion: document.getElementById("nDir").value.trim(),
+        descripcion: document.getElementById("nDesc").value.trim(),
+        lat: Number(document.getElementById("nLat").value),
+        lng: Number(document.getElementById("nLng").value),
+        servicios,
+      };
+      const r = await apiFetch("/v1/negocios", { method: "POST", body: JSON.stringify(body) });
+      if (!r.ok) {
+        mostrarAlerta("err", `Error ${r.status}: ${JSON.stringify(r.data)}`);
+        return;
+      }
+      mostrarAlerta("info", `Negocio "${r.data.nombre}" creado con id ${r.data.id}.`);
+      cargarPanelNegocio();
+    }
+
+    async function cargarPanelNegocio() {
+      const [m, rec] = await Promise.all([apiFetch("/v1/negocios/mios"), apiFetch("/v1/solicitudes/recibidas")]);
+      const contM = document.getElementById("listaMisNegocios");
+      contM.textContent = "";
+      if (!m.ok) {
+        contM.textContent = `HTTP ${m.status}: ${m.data?.detail || "Requiere scope negocios:escribir"}`;
+      } else if (!m.data.length) {
+        contM.textContent = "Aún no tienes negocios registrados.";
+      } else {
+        for (const n of m.data) {
+          const d = document.createElement("div");
+          d.className = "item";
+          const span = document.createElement("span");
+          span.textContent = `#${n.id} ${n.nombre} (${n.visible ? "Visible" : "Oculto"}) `;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sec";
+          btn.textContent = n.visible ? "Ocultar" : "Mostrar";
+          btn.onclick = async () => {
+            await apiFetch(`/v1/negocios/${n.id}`, { method: "PATCH", body: JSON.stringify({ visible: !n.visible }) });
+            cargarPanelNegocio();
+          };
+          d.append(span, btn);
+          contM.appendChild(d);
+        }
+      }
+
+      const contR = document.getElementById("listaRecibidas");
+      contR.textContent = "";
+      if (!rec.ok) {
+        contR.textContent = `HTTP ${rec.status}: ${rec.data?.detail || "Requiere scope solicitudes:atender"}`;
+      } else if (!rec.data.length) {
+        contR.textContent = "Sin solicitudes recibidas.";
+      } else {
+        for (const s of rec.data) {
+          const d = document.createElement("div");
+          d.className = "item";
+          const p = document.createElement("div");
+          p.textContent = `#${s.id} (Negocio ${s.negocio_id}) · Tel: ${s.telefono} · Estado: ${s.estado} — "${s.mensaje}"`;
+          d.appendChild(p);
+          if (s.estado !== "CERRADA") {
+            const row = document.createElement("div");
+            row.style.marginTop = "6px";
+            if (s.estado === "ENVIADA") {
+              const b1 = document.createElement("button");
+              b1.type = "button";
+              b1.textContent = "Marcar CONTACTADA";
+              b1.onclick = () => cambiarEstadoSol(s.id, "CONTACTADA");
+              row.appendChild(b1);
+            }
+            const b2 = document.createElement("button");
+            b2.type = "button";
+            b2.className = "sec";
+            b2.style.marginLeft = "6px";
+            b2.textContent = "Marcar CERRADA";
+            b2.onclick = () => cambiarEstadoSol(s.id, "CERRADA");
+            row.appendChild(b2);
+            d.appendChild(row);
+          }
+          contR.appendChild(d);
+        }
+      }
+    }
+
+    async function cambiarEstadoSol(id, estado) {
+      const r = await apiFetch(`/v1/solicitudes/${id}/estado`, { method: "PATCH", body: JSON.stringify({ estado }) });
+      if (!r.ok) {
+        mostrarAlerta("err", `Error ${r.status}: ${r.data?.detail || "No se pudo cambiar estado"}`);
+        return;
+      }
+      cargarPanelNegocio();
+    }
+
+    async function consultarSalud(ruta) {
+      const r = await apiFetch(ruta);
+      document.getElementById("salidaEstado").textContent = `HTTP ${r.status}\n` + JSON.stringify(r.data, null, 2);
+    }
+
+    async function consultarV0() {
+      const r = await apiFetch("/v0/inicio");
+      document.getElementById("salidaEstado").textContent =
+        `HTTP ${r.status}\nDeprecation: ${r.headers.get("Deprecation")}\nSunset: ${r.headers.get("Sunset")}\nLink: ${r.headers.get("Link")}\n` +
+        JSON.stringify(r.data, null, 2);
+    }
+
+    actualizarVistaToken();
+    iniciarMapa();
+  </script>
+</body>
+</html>
