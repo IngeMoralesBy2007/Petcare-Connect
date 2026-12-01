@@ -192,36 +192,47 @@ E += [
 ow_tbl = [
     ["Riesgo OWASP API 2023", "Amenaza en entorno público Render", "Mitigación implementada y verificada"],
     ["<b>API1 · BOLA</b>", "Alterar <i>negocio_id</i> o <i>solicitud_id</i> para leer/editar datos ajenos", "Propiedad validada contra <i>yo.sub</i> en servidor; devuelve 404 (no 403) para no filtrar existencia."],
-    ["<b>API2 · Autenticación rota</b>", "Servicios core expuestos por HTTPS en Render reciben tokens manipulados (<i>alg:none</i>, <i>HS256</i>, audiencia ajena)", "Todos los servicios core y el BFF validan JWT RS256 fijo, <i>kid</i>, <i>iss</i>, <i>aud</i>, <i>exp</i>/<i>nbf</i> (leeway 30 s) y claims obligatorios."],
-    ["<b>API3 · Mass Assignment</b>", "Enviar <i>dueno</i>, <i>usuario</i> o <i>estado</i> en el JSON", "Pydantic con <i>extra=\"forbid\"</i>; el dueño siempre sale del token JWT."],
+    ["<b>API2 · Autenticación rota</b>", "Servicios core expuestos por HTTPS en Render reciben tokens manipulados (<i>alg:none</i>, <i>HS256</i>, <i>aud</i> multi-audiencia, <i>iss</i> con prefijo/slash/caso distinto)", "Validación estricta RFC 7519/8725 en los 3 servicios: RS256 fijo, <i>kid</i> y <i>typ</i> (<i>JWT</i>/<i>at+jwt</i>), banderas explícitas + <i>strict_aud=True</i>, comparación exacta en tiempo constante de <i>iss</i> y <i>aud</i> (audiencia única), <i>exp</i>/<i>nbf</i> (leeway 30 s), config HTTPS obligatoria en <i>prod</i> y log de auditoría sin exponer el JWT."],
+    ["<b>API3 · Mass Assignment</b>", "Enviar <i>dueno</i>, <i>usuario</i> o <i>estado</i> en el JSON", "Pydantic con <i>extra=\"forbid\"</i>; el dueño siempre sale del token JWT (<i>sub</i> no vacío)."],
     ["<b>API4 · Consumo ilimitado</b>", "Consultas con radios o límites extremos", "Límites validados (<i>radio_km ≤ 50</i>, <i>limite ≤ 50</i>), timeouts acotados y pools separados por dependencia."],
 ]
 E += [
     P("6. Seguridad en producción", h1),
     P(
         "Como en el plan gratuito de Render los servicios core también tienen URL HTTPS pública, tanto el BFF como <i>negocios</i> y <i>solicitudes</i> "
-        "validan el JWT en cada endpoint de negocio usando la clave pública PEM configurada en <i>PC_JWT_PUBLIC_KEY</i> (generada con <i>tools/emitir_token.py</i>, "
-        "con la clave privada resguardada fuera de Git en <i>.claves/</i>). El BFF retransmite el token (<i>token relay</i>) hacia los servicios core."
+        "validan el JWT de forma independiente en cada endpoint de negocio usando la clave pública PEM en <i>PC_JWT_PUBLIC_KEY</i> (clave privada "
+        "resguardada fuera de Git en <i>.claves/</i>). La validación de <i>aud</i> e <i>iss</i> está reforzada en arranque (<i>nucleo/config.py</i> "
+        "impide valores vacíos, comodines o emisores sin HTTPS en <i>prod</i>) y en tiempo de ejecución (<i>nucleo/seguridad.py</i> aplica "
+        "<i>strict_aud=True</i> para rechazar tokens multi-audiencia y verifica coincidencia exacta en tiempo constante de <i>iss</i> y <i>aud</i>). "
+        "El BFF retransmite el token (<i>token relay</i>) hacia los servicios core."
     ),
     tabla(ow_tbl, [3.6, 5.4, 8.6]),
 ]
 
-# ============================== 7. Observabilidad
+# ============================== 7. Observabilidad y SLI/SLO
 sli_tbl = [
-    ["SLI", "Medición", "SLO objetivo", "Dato medido (evidencias)"],
-    ["Disponibilidad /v1/inicio", "1 − (5xx / total) en <i>pc_peticiones_total</i>", "≥ 99,5 % (30 días)", "100 % sano; 400/400 en 200 ante caída opcional"],
-    ["Latencia p95 lectura", "Histograma <i>pc_duracion_segundos</i>", "< 500 ms (caliente)", "p95 = 88 ms en carga 10 req/s (máx. 1.020 ms con pausa)"],
-    ["Correlación de logs", "JSON con <i>trace_id</i> y <i>span_id</i> sin PII", "100 % logs enmascarados", "Log real Render: trace_id ec1414cc... y tel ******4567"],
+    ["SLI", "Medición (Prometheus / logs)", "SLO objetivo", "Error Budget (30 d)", "Dato medido (evidencias)"],
+    ["Disponibilidad lectura (<i>/v1/inicio</i>, <i>/v1/negocios</i>)", "1 − (5xx / total) en <i>pc_peticiones_total</i>", "≥ 99,5 % (ventana móvil 30 d)", "0,5 % = 216 min/mes (3 h 36 min)", "100 % sano; 400/400 (200) sin <i>solicitudes</i>; 99,67 % con caída de 1 réplica"],
+    ["Latencia lectura (estado caliente)", "Histograma <i>pc_duracion_segundos</i> (cubo <i>le=\"0.5\"</i>)", "p95 &lt; 500 ms (caliente)", "≤ 5 % de lecturas &gt; 500 ms", "p95 = 88 ms a 10 req/s (caos #1); máx. 1.020 ms con pausa SIGSTOP (caos #4)"],
+    ["Escritura (<i>POST /v1/solicitudes</i>)", "1 − (5xx / total) y cubo <i>le=\"1.0\"</i>", "≥ 99,0 % y p95 &lt; 800 ms (caliente)", "1,0 % = 432 min/mes (7 h 12 min)", "201 validado en Neon; 409 anti-duplicado; timeout escritura 900 ms local"],
+    ["Correlación y privacidad (RNF-14)", "JSON con <i>trace_id</i>/<i>span_id</i> y 0 % PII en logs/trazas", "100 % cumplimiento", "0 % (tolerancia cero)", "Log real Render: <i>trace_id ec1414cc...</i>, <i>tel ******4567</i>, GPS redactado"],
 ]
 E += [
     PageBreak(),
-    P("7. Observabilidad y SLI/SLO", h1),
+    P("7. Observabilidad, SLI y justificación de SLO", h1),
     P(
-        "<b>Logs y privacidad:</b> cada servicio emite JSON estructurado a <i>stdout</i> (visible en la pestaña <i>Logs</i> de Render) con <i>trace_id</i> y "
+        "<b>Logs, trazas y privacidad:</b> cada servicio emite JSON estructurado a <i>stdout</i> (pestaña <i>Logs</i> de Render) con <i>trace_id</i> y "
         "<i>span_id</i> propagados vía cabecera W3C <i>traceparent</i>. El parámetro <i>?lat=&amp;lng=</i> se redacta a <i>REDACTADO</i> en trazas, los teléfonos se "
-        "enmascaran en logs y <i>uvicorn</i> corre con <i>--no-access-log</i>. Las métricas RED están disponibles en <i>/metrics</i> sin etiquetas de alta cardinalidad."
+        "enmascaran en logs y <i>uvicorn</i> corre con <i>--no-access-log</i>. Las métricas RED se exponen en <i>/metrics</i> con etiquetas de baja cardinalidad."
     ),
-    tabla(sli_tbl, [3.6, 4.8, 3.4, 5.8]),
+    tabla(sli_tbl, [3.2, 3.8, 3.2, 3.1, 4.3]),
+    Spacer(1, 4),
+    P("7.1 Justificación técnica, de dominio y política de Error Budget", h2),
+    B("<b>Por qué ≥ 99,5 % en lecturas (y no 99,99 %):</b> PetCare Connect es un directorio geoespacial y canal de contacto (no un sistema clínico vital ni de pagos en tiempo real). Exigir 99,99 % (4,3 min/mes) obligaría a despliegue multirregión activo-activo y réplicas de pago con un costo injustificado. Con 99,5 % se dispone de <b>216 min/mes</b> de presupuesto de error para absorber despliegues, reinicios y fallos transitorios."),
+    B("<b>Composición de disponibilidad en el BFF:</b> al degradar <i>pc-solicitudes</i> con fallback honesto (<i>X-Degradado: solicitudes</i>), la disponibilidad de <i>/v1/inicio</i> depende en serie solo de <i>pc-bff × pc-negocios × Neon(negocios)</i>. Esto se comprobó empíricamente en caos #1 (400/400 en HTTP 200 con <i>solicitudes</i> detenido) y caos #3 (99,67 % &gt; 99,5 % al perder una réplica de <i>negocios</i>)."),
+    B("<b>Por qué p95 &lt; 500 ms en lecturas (caliente):</b> responde a un umbral de UX interactiva para refrescar el mapa Leaflet y filtros sin sensación de bloqueo. La base medida es <i>p95 = 88 ms</i> a 10 req/s, lo que deja ~412 ms de margen para latencia WAN en Virginia y búsquedas Haversine + <i>tsvector</i>. Además, 500 ms coincide exactamente con el cubo <i>le=\"0.5\"</i> de <i>pc_duracion_segundos</i> (medición directa sin interpolación) y queda debajo del techo de presupuesto con reintento (1.400 ms local). <i>Acotación plan gratuito:</i> el primer arranque en frío de Render Free (~45–60 s tras 15 min inactivo) se excluye del SLI en caliente y se elimina al migrar a Render Starter (Sección 9)."),
+    B("<b>Por qué un SLO diferenciado en escrituras (≥ 99,0 %, p95 &lt; 800 ms):</b> <i>POST /v1/solicitudes</i> encadena 3 servicios en serie (<i>BFF → solicitudes → negocios</i>) más escritura transaccional en Neon y <b>no admite reintentos</b> automáticos (evita duplicados). Por ello su presupuesto de error (432 min/mes) y latencia objetivo son más holgados y coherentes con el timeout de escritura (900 ms local)."),
+    B("<b>Política operativa del Error Budget:</b> consumo &lt; 50 % → ritmo normal de despliegues; consumo 50 %–100 % o <i>pc_breaker_estado = 1</i> sostenido (&gt; 1 min) → alerta y diagnóstico correlacionado por <i>trace_id</i>; consumo 100 % (&gt; 216 min/mes en lecturas) → congelamiento de cambios funcionales hasta resolver causa raíz o escalar a plan sin reposo."),
 ]
 
 # ============================== 8. Runbook
@@ -254,11 +265,11 @@ E += [
     ),
     P(
         "<b>Autoría y verificación:</b> el estudiante definió el dominio, los requisitos, el alcance y las decisiones de arquitectura, revisó y ejecutó "
-        "la suite completa de pruebas automatizadas (<i>105 passed, 4 skipped</i> localmente sin PostgreSQL; integración real ejecutada en CI), validó los diagramas "
+        "la suite completa de pruebas automatizadas (<i>141 passed, 4 skipped</i> localmente sin PostgreSQL; integración real ejecutada en CI), validó los diagramas "
         "y se compromete a explicar y modificar cualquier componente durante la sustentación en vivo."
     ),
     Spacer(1, 20),
-    P("Firma: <u>Darien Garcia Morales</u> &nbsp;&nbsp; Nombre: Darien Garcia Morales &nbsp;&nbsp; C.C.: 1044629517 &nbsp;&nbsp; Fecha: 30/11/2026", body),
+    P("Firma: <u>Darien Garcia Morales</u> &nbsp;&nbsp; Nombre: Darien Garcia Morales &nbsp;&nbsp; C.C.: 1044629517 &nbsp;&nbsp; Fecha: 01/12/2026", body),
 ]
 
 salida = os.path.join(AQUI, "..", "PetCare_Connect_Documento_Tecnico.pdf")

@@ -65,3 +65,24 @@ def test_no_hay_urls_ni_claves_escritas_en_el_codigo():
 def test_env_example_existe_y_env_esta_ignorado():
     assert (RAIZ / ".env.example").exists()
     assert re.search(r"^\.env$", (RAIZ / ".gitignore").read_text(), re.M)
+
+
+@pytest.mark.parametrize("bad_iss", ["", "   ", "no-es-url", "https://auth.local/realm *", " https://auth.local "])
+def test_jwt_issuer_invalido_impide_arranque(monkeypatch, bad_iss):
+    monkeypatch.setenv("PC_JWT_ISSUER", bad_iss)
+    with pytest.raises(ValidationError):
+        AjustesComunes(_env_file=None)
+
+
+@pytest.mark.parametrize("bad_aud", ["", "   ", "*", "petcare *", " petcare-api"])
+def test_jwt_audience_invalida_impide_arranque(monkeypatch, bad_aud):
+    monkeypatch.setenv("PC_JWT_AUDIENCE", bad_aud)
+    with pytest.raises(ValidationError):
+        AjustesComunes(_env_file=None)
+
+
+def test_en_produccion_jwt_issuer_exige_https(monkeypatch):
+    monkeypatch.setenv("PC_ENTORNO", "prod")
+    monkeypatch.setenv("PC_JWT_ISSUER", "http://auth.inseguro.local/realms/pc")
+    with pytest.raises(ValidationError):
+        AjustesComunes(_env_file=None)

@@ -23,13 +23,18 @@ fijar_proveedor_clave(lambda kid: CLAVE.public_key())
 
 
 def token(sub="ana", scope=SCOPES_USUARIO, aud=AUDIENCE, iss=ISSUER, exp_en=300, nbf_en=0,
-          clave=CLAVE, alg="RS256", kid="k1", quitar=()):
+          clave=CLAVE, alg="RS256", kid="k1", quitar=(), typ=None):
     ahora = int(time.time())
     claims = {"sub": sub, "scope": scope, "aud": aud, "iss": iss, "iat": ahora,
               "nbf": ahora + nbf_en, "exp": ahora + exp_en}
     for k in quitar:
         claims.pop(k)
-    return jwt.encode(claims, clave, algorithm=alg, headers={"kid": kid} if kid else {})
+    headers = {}
+    if kid:
+        headers["kid"] = kid
+    if typ is not None:
+        headers["typ"] = typ
+    return jwt.encode(claims, clave, algorithm=alg, headers=headers)
 
 
 def h(t):

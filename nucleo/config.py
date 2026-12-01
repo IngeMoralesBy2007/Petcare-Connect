@@ -10,8 +10,9 @@ Reglas del proyecto:
 
 from functools import lru_cache
 from typing import Literal, TypeVar
+from urllib.parse import urlparse
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,10 +39,31 @@ class AjustesComunes(_Base):
     # --- Telemetría (E1/E2) ---
     trazas_consola: bool = False  # solo para depuración local: spans a stdout
 
+    @field_validator("jwt_issuer")
+    @classmethod
+    def _validar_jwt_issuer(cls, v: str) -> str:
+        limpio = v.strip()
+        if not limpio or limpio != v or "*" in limpio or any(c.isspace() for c in limpio):
+            raise ValueError("PC_JWT_ISSUER debe ser una URI no vacía, sin espacios ni comodines")
+        u = urlparse(limpio)
+        if u.scheme not in ("https", "http") or not u.netloc:
+            raise ValueError("PC_JWT_ISSUER debe ser una URI http(s) válida con host")
+        return limpio
+
+    @field_validator("jwt_audience")
+    @classmethod
+    def _validar_jwt_audience(cls, v: str) -> str:
+        limpio = v.strip()
+        if not limpio or limpio != v or "*" in limpio or any(c.isspace() for c in limpio):
+            raise ValueError("PC_JWT_AUDIENCE debe ser un identificador no vacío, sin espacios ni comodines")
+        return limpio
+
     @model_validator(mode="after")
     def _exigir_clave_o_jwks(self) -> "AjustesComunes":
         if not self.jwt_jwks_url.strip() and not self.jwt_public_key.strip():
             raise ValueError("Defina PC_JWT_JWKS_URL o PC_JWT_PUBLIC_KEY")
+        if self.entorno == "prod" and urlparse(self.jwt_issuer).scheme != "https":
+            raise ValueError("En producción PC_JWT_ISSUER debe usar HTTPS")
         return self
 
 

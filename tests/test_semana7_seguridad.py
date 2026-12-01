@@ -13,17 +13,34 @@ def _ataques():
             "scope": "negocios:leer"}
     return {
         "audiencia_ajena": token(aud="otro-servicio"),
+        "audiencia_vacia": token(aud=""),
+        "audiencia_multiple_replay": token(aud=["petcare-api", "otro-servicio"]),
+        "audiencia_lista_unica": token(aud=["petcare-api"]),
+        "audiencia_lista_vacia": token(aud=[]),
+        "audiencia_mayusculas": token(aud="PETCARE-API"),
+        "audiencia_con_espacios": token(aud=" petcare-api "),
         "emisor_ajeno": token(iss="https://malo.example/realm"),
+        "emisor_vacio": token(iss=""),
+        "emisor_prefijo_spoofing": token(iss=ISSUER + "/otro"),
+        "emisor_subdominio_spoofing": token(iss=ISSUER + ".malo.example"),
+        "emisor_slash_final": token(iss=ISSUER + "/"),
+        "emisor_mayusculas": token(iss=ISSUER.upper()),
+        "emisor_lista": token(iss=[ISSUER]),
         "vencido": token(exp_en=-3600),
         "firma_de_otra_clave": token(clave=OTRA),
         "aun_no_vigente": token(nbf_en=3600),
         "sin_kid": token(kid=None),
+        "kid_vacio": token(kid="   "),
+        "typ_invalido": token(typ="logout+jwt"),
         "kid_distinto_y_firma_ajena": token(clave=OTRA, kid="otro"),
         "alg_none": jwt.encode(base, None, algorithm="none", headers={"kid": "k1"}),
         "sin_sub": token(quitar=("sub",)),
+        "sub_vacio": token(sub="   "),
         "sin_exp": token(quitar=("exp",)),
         "sin_nbf": token(quitar=("nbf",)),
+        "sin_iat": token(quitar=("iat",)),
         "sin_aud": token(quitar=("aud",)),
+        "sin_iss": token(quitar=("iss",)),
         "basura": "esto.no.es.un.jwt",
     }
 
@@ -106,3 +123,43 @@ async def test_el_endpoint_de_salud_y_metricas_no_exigen_token_pero_los_de_negoc
     async with asgi(s.negocios) as c:
         assert (await c.get("/health/live")).status_code == 200
         assert (await c.get("/v1/negocios/1")).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "caso",
+    ["audiencia_ajena", "audiencia_multiple_replay", "sin_aud", "emisor_ajeno", "emisor_prefijo_spoofing", "sin_iss"],
+)
+async def test_validacion_estricta_aud_e_iss_en_los_tres_servicios(caso):
+    """Defensa en profundidad: BFF, negocios y solicitudes rechazan aud/iss inválidos con 401."""
+    s = Sistema()
+    mal_token = _ataques()[caso]
+    for app, ruta in (
+        (s.bff, "/v1/inicio"),
+        (s.negocios, "/v1/negocios"),
+        (s.solicitudes, "/v1/solicitudes/mias"),
+    ):
+        async with asgi(app) as c:
+            r = await c.get(ruta, headers=h(mal_token))
+        assert r.status_code == 401 and r.headers["WWW-Authenticate"] == "Bearer", f"{caso} falló en {ruta}"
+
+
+async def test_rechazo_aud_e_iss_registra_auditoria_sin_filtrar_el_token(capsys):
+    s = Sistema()
+    t_aud = token(aud=["petcare-api", "otro"])
+    t_iss = token(iss=ISSUER + "/")
+    async with asgi(s.negocios) as c:
+        r1 = await c.get("/v1/negocios", headers=h(t_aud))
+        r2 = await c.get("/v1/negocios", headers=h(t_iss))
+    assert r1.status_code == 401 and r2.status_code == 401
+    salida = capsys.readouterr().out
+    assert "InvalidAudienceError" in salida
+    assert "InvalidIssuerError" in salida
+    # Jamás debe aparecer el JWT crudo en los logs
+    assert t_aud not in salida and t_iss not in salida
+
+
+async def test_typ_at_jwt_valido_es_aceptado():
+    s = Sistema()
+    async with asgi(s.negocios) as c:
+        r = await c.get("/v1/negocios", headers=h(token(typ="at+jwt")))
+    assert r.status_code == 200
