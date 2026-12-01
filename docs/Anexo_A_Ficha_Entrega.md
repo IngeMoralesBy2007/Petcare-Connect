@@ -2,7 +2,7 @@
 
 | Campo | Dato |
 |---|---|
-| **Número de grupo** | `G##` *(completar con el número de grupo asignado)* |
+| **Número de grupo** | `G7` |
 | **Integrante 1 (nombres, documento, correo)** | Darien Garcia Morales · C.C. 1044629517 · 2007moralesgarcia@gmail.com |
 | **Integrante 2 (si aplica)** | No aplica (grupo de un integrante) |
 | **Nombre del proyecto y dominio** | **PetCare Connect** — Intermediación y búsqueda geoespacial de veterinarias y tiendas para mascotas |
